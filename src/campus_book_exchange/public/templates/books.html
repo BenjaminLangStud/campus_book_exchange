@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Available books | Campus Book Exchange{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">Campus marketplace</p>
+      <h1>Books from fellow students</h1>
+      <p class="intro">Browse books offered by students at your university.</p>
+    </div>
+    {% if current_student %}
+      <a class="button" href="{{ url_for('web.new_book') }}">List a book</a>
+    {% endif %}
+  </section>
+
+  {% if listings %}
+    <section class="book-grid" aria-label="Book listings">
+      {% for listing in listings %}
+        <article class="book-card">
+          <div class="book-card-heading">
+            <h2>{{ listing.title }}</h2>
+            {% if listing.status.value == "sold" %}
+              <span class="status status-sold">Sold</span>
+            {% else %}
+              <span class="status status-available">Available</span>
+            {% endif %}
+          </div>
+          <p class="book-author">by {{ listing.author }}</p>
+          <dl class="book-details">
+            <div>
+              <dt>Condition</dt>
+              <dd>{{ listing.condition }}</dd>
+            </div>
+            <div>
+              <dt>Asking price</dt>
+              <dd>{{ "%.2f"|format(listing.asking_price) }}</dd>
+            </div>
+          </dl>
+          {% if current_student and current_student.student_id == listing.seller_id and listing.status.value == "available" %}
+            <form
+              class="sold-form"
+              action="{{ url_for('web.mark_book_sold', listing_id=listing.listing_id) }}"
+              method="post"
+              data-confirm-sold
+            >
+              <button class="button button-secondary" type="submit">Mark as sold</button>
+            </form>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="empty-state">
+      <h2>No books listed yet</h2>
+      <p>When students add books for sale, they will appear here.</p>
+      {% if current_student %}
+        <a class="button" href="{{ url_for('web.new_book') }}">List the first book</a>
+      {% else %}
+        <a class="button" href="{{ url_for('web.register') }}">Create a student account</a>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

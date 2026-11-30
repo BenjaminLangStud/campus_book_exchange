@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Campus Book Exchange{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="{{ url_for('web.list_books') }}">Campus Book Exchange</a>
+      <nav aria-label="Main navigation">
+        <a href="{{ url_for('web.list_books') }}">Browse books</a>
+        {% if current_student %}
+          <a href="{{ url_for('web.new_book') }}">List a book</a>
+          <span class="nav-user">{{ current_student.username }}</span>
+          <form class="inline-form" action="{{ url_for('web.logout') }}" method="post">
+            <button class="nav-button" type="submit">Log out</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('web.login') }}">Log in</a>
+          <a href="{{ url_for('web.register') }}">Register</a>
+        {% endif %}
+      </nav>
+    </header>
+
+    <main class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <ul class="messages" aria-live="polite">
+            {% for category, message in messages %}
+              <li class="message message-{{ category }}">{{ message }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

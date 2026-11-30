@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}List a book | Campus Book Exchange{% endblock %}
+
+{% block content %}
+  <section class="form-panel">
+    <p class="eyebrow">Share a book with campus</p>
+    <h1>List a book</h1>
+    <form method="post">
+      <label for="title">Book title</label>
+      <input
+        id="title"
+        name="title"
+        type="text"
+        value="{{ request.form.get('title', '') }}"
+        required
+      >
+
+      <label for="author">Author</label>
+      <input
+        id="author"
+        name="author"
+        type="text"
+        value="{{ request.form.get('author', '') }}"
+        required
+      >
+
+      <label for="condition">Condition</label>
+      <input
+        id="condition"
+        name="condition"
+        type="text"
+        value="{{ request.form.get('condition', '') }}"
+        placeholder="For example: Good"
+        required
+      >
+
+      <label for="asking_price">Asking price</label>
+      <input
+        id="asking_price"
+        name="asking_price"
+        type="number"
+        min="0.01"
+        step="0.01"
+        value="{{ request.form.get('asking_price', '') }}"
+        required
+      >
+
+      <button class="button" type="submit">Publish listing</button>
+    </form>
+  </section>
+{% endblock %}

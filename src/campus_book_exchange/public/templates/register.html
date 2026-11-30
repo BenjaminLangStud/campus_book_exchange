@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Create account | Campus Book Exchange{% endblock %}
+
+{% block content %}
+  <section class="form-panel">
+    <p class="eyebrow">Join your campus marketplace</p>
+    <h1>Create a student account</h1>
+    <form method="post">
+      <label for="username">Username</label>
+      <input
+        id="username"
+        name="username"
+        type="text"
+        value="{{ request.form.get('username', '') }}"
+        autocomplete="username"
+        required
+      >
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required>
+
+      <button class="button" type="submit">Create account</button>
+    </form>
+    <p class="form-help">Already registered? <a href="{{ url_for('web.login') }}">Log in</a>.</p>
+  </section>
+{% endblock %}
