@@ -23,6 +23,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 campus_book_exchange = [
+    "repositories/*.sql",
     "public/templates/*.html",
     "public/static/*.css",
     "public/static/*.js",
