@@ -15,6 +15,12 @@ class InMemoryBookListingRepository:
             raise ValueError("A listing with this identifier already exists.")
         self._listings[listing.listing_id] = listing
 
+    def update(self, listing: BookListing) -> None:
+        """Replace an existing listing."""
+        if listing.listing_id not in self._listings:
+            raise ValueError("The listing does not exist.")
+        self._listings[listing.listing_id] = listing
+
     def get(self, listing_id: str) -> BookListing | None:
         """Return a listing by identifier, if present."""
         return self._listings.get(listing_id)

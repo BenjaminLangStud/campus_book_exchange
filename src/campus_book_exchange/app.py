@@ -4,9 +4,11 @@ import os
 import secrets
 from collections.abc import Callable, Mapping
 from datetime import datetime
+from pathlib import Path
 
 from flask import Flask
 
+from campus_book_exchange.repositories import SQLiteDatabase
 from campus_book_exchange.routes import web
 from campus_book_exchange.services import create_services
 
@@ -29,7 +31,16 @@ def create_app(
         app.config.update(config)
     if not app.config["SECRET_KEY"]:
         raise ValueError("Flask SECRET_KEY must be configured and non-empty.")
-    services = create_services(clock=clock)
+    app.config.setdefault(
+        "DATABASE_PATH",
+        str(Path(app.instance_path) / "campus_book_exchange.sqlite3"),
+    )
+    database_path = app.config["DATABASE_PATH"]
+    if not isinstance(database_path, (str, Path)) or not str(database_path).strip():
+        raise ValueError("Flask DATABASE_PATH must be a non-empty path.")
+    database = SQLiteDatabase(database_path)
+    database.initialize()
+    services = create_services(clock=clock, database=database)
     app.extensions["campus_book_exchange"] = services
 
     @app.before_request

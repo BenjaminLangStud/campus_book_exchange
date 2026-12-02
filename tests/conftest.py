@@ -1,6 +1,7 @@
 """Shared fixtures for application tests."""
 
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -19,10 +20,14 @@ def clock() -> MutableClock:
 
 
 @pytest.fixture
-def app(clock: MutableClock) -> Flask:
-    """Create an isolated Flask app and in-memory services."""
+def app(clock: MutableClock, tmp_path: Path) -> Flask:
+    """Create an isolated Flask app and SQLite-backed services."""
     return create_app(
-        {"TESTING": True, "SECRET_KEY": "test-only-session-key"},
+        {
+            "TESTING": True,
+            "SECRET_KEY": "test-only-session-key",
+            "DATABASE_PATH": tmp_path / "test.sqlite3",
+        },
         clock=clock,
     )
 

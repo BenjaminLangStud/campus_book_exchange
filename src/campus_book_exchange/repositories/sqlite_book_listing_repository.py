@@ -48,6 +48,37 @@ class SQLiteBookListingRepository:
                 "The listing identifier is duplicated or its seller does not exist."
             ) from error
 
+    def update(self, listing: BookListing) -> None:
+        """Persist changes to an existing listing."""
+        with self._database.connection() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE book_listings
+                SET title = ?, author = ?, condition = ?, asking_price = ?,
+                    seller_id = ?, created_at = ?, status = ?, sold_at = ?,
+                    is_listed = ?
+                WHERE listing_id = ?
+                """,
+                (
+                    listing.title,
+                    listing.author,
+                    listing.condition,
+                    str(listing.asking_price),
+                    listing.seller_id,
+                    serialize_datetime(listing.created_at),
+                    listing.status.value,
+                    (
+                        serialize_datetime(listing.sold_at)
+                        if listing.sold_at is not None
+                        else None
+                    ),
+                    int(listing.is_listed),
+                    listing.listing_id,
+                ),
+            )
+        if cursor.rowcount == 0:
+            raise ValueError("The listing does not exist.")
+
     def get(self, listing_id: str) -> BookListing | None:
         """Return a listing by identifier, if present."""
         with self._database.connection() as connection:

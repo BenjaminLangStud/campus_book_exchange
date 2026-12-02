@@ -229,12 +229,12 @@ Replace process-local student, listing, and offer storage with a lightweight SQL
   - Store monetary `Decimal` values without converting them to floating point, and serialize/restore timestamps consistently as timezone-aware UTC values.
   - Use explicit transactions for writes and ensure SQLite foreign-key enforcement is enabled for every connection.
 
-- [ ] **22. Wire SQLite into application startup**
+- [x] **22. Wire SQLite into application startup**
   - Update service composition and the Flask application factory to initialize SQLite repositories using the configured database path.
   - Keep services and routes dependent on repository contracts rather than SQLite-specific details.
   - Use isolated temporary database files in tests so separate app instances do not share test state.
 
-- [ ] **23. Preserve behavior and handle database lifecycle**
+- [x] **23. Preserve behavior and handle database lifecycle**
   - Keep request-triggered cleanup of sold listings at the existing seven-day boundary, including associated offer deletion.
   - Ensure repository operations close or release connections reliably and do not share an unsafe global connection across requests.
   - Surface database initialization and operation failures rather than silently falling back to in-memory storage.
@@ -245,12 +245,12 @@ Replace process-local student, listing, and offer storage with a lightweight SQL
   - Verify repository writes roll back cleanly when an operation fails.
   - Keep existing in-memory repository and service tests to protect current behavior.
 
-- [ ] **25. Verify app-level persistence and existing workflows**
+- [x] **25. Verify app-level persistence and existing workflows**
   - Create data through the application, create a second app instance against the same temporary database, and verify accounts, listings, and offers remain available.
   - Run existing route and service tests for authentication, ownership, visibility, offer access, and expiry against the configured repository setup.
   - Run the full test suite after the focused checks pass.
 
-- [ ] **26. Update setup and storage documentation**
+- [x] **26. Update setup and storage documentation**
   - Document the default database location, how to configure another path, and that data now survives application restarts.
   - Explain that a stable Flask secret key is still needed for sessions to remain usable across restarts.
   - Document basic backup expectations and clarify that pre-existing in-memory data is not transferred.

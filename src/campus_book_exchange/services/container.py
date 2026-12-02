@@ -5,10 +5,16 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from campus_book_exchange.repositories import (
+    BookListingRepository,
     InMemoryBookListingRepository,
     InMemoryOfferRepository,
     InMemoryStudentRepository,
     OfferRepository,
+    SQLiteBookListingRepository,
+    SQLiteDatabase,
+    SQLiteOfferRepository,
+    SQLiteStudentRepository,
+    StudentRepository,
 )
 
 from .listing_service import ListingService
@@ -26,11 +32,21 @@ class ApplicationServices:
     offer_repository: OfferRepository
 
 
-def create_services(clock: Callable[[], datetime] | None = None) -> ApplicationServices:
-    """Create isolated in-memory repositories and their application services."""
-    listing_repository = InMemoryBookListingRepository()
-    offer_repository = InMemoryOfferRepository()
-    student_repository = InMemoryStudentRepository()
+def create_services(
+    clock: Callable[[], datetime] | None = None,
+    *,
+    database: SQLiteDatabase | None = None,
+) -> ApplicationServices:
+    """Create repositories and their application services."""
+    if database is None:
+        listing_repository: BookListingRepository = InMemoryBookListingRepository()
+        offer_repository: OfferRepository = InMemoryOfferRepository()
+        student_repository: StudentRepository = InMemoryStudentRepository()
+    else:
+        listing_repository = SQLiteBookListingRepository(database)
+        offer_repository = SQLiteOfferRepository(database)
+        student_repository = SQLiteStudentRepository(database)
+
     return ApplicationServices(
         listing_service=ListingService(
             listing_repository,

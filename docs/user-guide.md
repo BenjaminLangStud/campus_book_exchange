@@ -6,7 +6,7 @@
 2. Choose a username and password. Usernames are unique without regard to letter case.
 3. Log in using the new account.
 
-Accounts are held in memory and disappear when the application process restarts. The app does not currently verify university affiliation or email addresses.
+Accounts are stored in the application's SQLite database and remain available after restarts. The app does not currently verify university affiliation or email addresses.
 
 ## Browse listings
 
@@ -45,6 +45,6 @@ Marking a book sold only records its status. The app does not process a purchase
 
 ## Expiry
 
-Sold listings are deleted at or after the seven-day threshold when the app next receives a request. If the app is idle at the expiry time, the listing remains in memory until a later request triggers cleanup. Offers associated with an expired listing are deleted along with it. Unsold listings do not expire.
+Sold listings are deleted at or after the seven-day threshold when the app next receives a request. If the app is idle at the expiry time, the listing remains in the database until a later request triggers cleanup. Offers associated with an expired listing are deleted along with it. Unsold listings do not expire.
 
-Accounts, listings, and offers are held in memory and disappear when the application process restarts.
+Accounts, listings, and offers are stored in SQLite at `<Flask instance_path>/campus_book_exchange.sqlite3` by default. Application integrations can select another file using the Flask `DATABASE_PATH` setting. Existing in-memory data is not imported. Back up the database with the application stopped.

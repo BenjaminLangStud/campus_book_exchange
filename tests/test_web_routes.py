@@ -168,13 +168,17 @@ def test_only_listing_owner_can_mark_a_book_sold(
     unauthenticated = client.post(f"/books/{listing.listing_id}/sold")
     assert unauthenticated.status_code == 302
     assert unauthenticated.headers["Location"].endswith("/login")
-    assert listing.status is BookStatus.AVAILABLE
+    persisted_listing = services.listing_service.get_listing(listing.listing_id)
+    assert persisted_listing is not None
+    assert persisted_listing.status is BookStatus.AVAILABLE
 
     _register_and_login(client, "another-student")
     unauthorized = client.post(f"/books/{listing.listing_id}/sold")
     assert unauthorized.status_code == 403
     assert b"Only the seller" in unauthorized.data
-    assert listing.status is BookStatus.AVAILABLE
+    persisted_listing = services.listing_service.get_listing(listing.listing_id)
+    assert persisted_listing is not None
+    assert persisted_listing.status is BookStatus.AVAILABLE
 
     client.post("/logout")
     client.post(
@@ -183,7 +187,9 @@ def test_only_listing_owner_can_mark_a_book_sold(
     )
     sold = client.post(f"/books/{listing.listing_id}/sold")
     assert sold.status_code == 302
-    assert listing.status is BookStatus.SOLD
+    persisted_listing = services.listing_service.get_listing(listing.listing_id)
+    assert persisted_listing is not None
+    assert persisted_listing.status is BookStatus.SOLD
     assert b"Sold" in client.get("/books").data
 
 
@@ -404,10 +410,11 @@ def test_expired_sold_listings_are_removed_on_next_request(
         },
     )
     sold_listing, unsold_listing = services.listing_service.list_listings()
+    buyer = services.student_access_service.register("buyer", "secure-password")
     offer = Offer(
         offer_id="offer-1",
         listing_id=sold_listing.listing_id,
-        sender_id="buyer-1",
+        sender_id=buyer.student_id,
         message_text="Would you accept this offer?",
         proposed_price=None,
         created_at=clock.current_time,

@@ -31,7 +31,7 @@ python -m campus_book_exchange
 
 Open the local address printed by Flask. Students can register, log in, browse books, list their own books with asking prices in euros (€), and send an offer message with an optional proposed price in euros. Sellers can view offers for their listings, mark their own books sold, and unlist or relist them. Other students cannot manage someone else's listings or view offers sent to another seller.
 
-Set `CAMPUS_BOOK_EXCHANGE_SECRET_KEY` to a secure secret when a stable session-signing key is needed; if it is unset, the app generates a key for the current process. A stable key does not make accounts or listings persistent: all application data is process-local and is lost on restart.
+Set `CAMPUS_BOOK_EXCHANGE_SECRET_KEY` to a secure secret so signed-in sessions remain valid across restarts. If it is unset, the app generates a key for the current process.
 
 ## Run tests
 
@@ -43,6 +43,6 @@ Expiry tests use a controllable clock, so they do not wait in real time.
 
 ## Storage and listing expiry
 
-Student accounts, book listings, and offers are held in memory only. They are lost when the application process restarts; this project does not use a database or other persistence. Passwords are stored as hashes, not plaintext.
+Student accounts, book listings, and offers are stored in SQLite and survive application restarts. The default database is `<Flask instance_path>/campus_book_exchange.sqlite3`; integrations can override it with the Flask `DATABASE_PATH` setting passed to `create_app`. The database starts empty; data from earlier in-memory runs is not imported. Back up the database file with the application stopped. Passwords are stored as hashes, not plaintext.
 
 When a seller marks a listing sold, it remains visible with a **Sold** label for seven days. Expired sold listings and their offers are removed when the app next receives a request; cleanup does not run while the app is idle. Unsold listings do not expire. Unlisted books are hidden from other students but remain visible to their seller. Offers are messages only; the app does not process payments.

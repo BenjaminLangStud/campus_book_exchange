@@ -97,6 +97,7 @@ class ListingService:
             )
 
         listing.is_listed = is_listed
+        self._repository.update(listing)
         return listing
 
     def mark_as_sold(self, listing_id: str, seller_id: str) -> BookListing:
@@ -111,6 +112,7 @@ class ListingService:
 
         listing.status = BookStatus.SOLD
         listing.sold_at = self._now()
+        self._repository.update(listing)
         return listing
 
     def remove_expired_sold_listings(self) -> int:
