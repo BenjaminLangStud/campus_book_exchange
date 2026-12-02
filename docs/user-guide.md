@@ -12,7 +12,7 @@ Accounts are held in memory and disappear when the application process restarts.
 
 Open **Browse books** or visit `/books`. Listings show the title, author, condition, and asking price. Available books and sold books still within their retention period appear together; sold books display a **Sold** label.
 
-The asking price is a positive numeric amount. The app does not define or display a currency.
+Only listed books appear to other students. If you own an unlisted book, it remains visible on your own browse page with an **Unlisted** label. Prices are entered as positive numeric amounts and shown in euros (€).
 
 ## List a book
 
@@ -21,7 +21,21 @@ The asking price is a positive numeric amount. The app does not define or displa
 3. Enter the title, author, condition, and a positive asking price.
 4. Submit the form. The listing appears in the browse view and is associated with the logged-in account.
 
-Listings are public to anyone who can access the application. Do not include private information in book details.
+Listed books are public to anyone who can access the application. Do not include private information in book details.
+
+## Make an offer
+
+1. Log in and browse to another student's available, listed book. If you start signed out, log in from the book page and you will return to its offer form.
+2. Select **Make an offer**.
+3. Enter a message and, optionally, a positive proposed price in euros, then submit it.
+
+The seller can view offers for their books from **Offers** in the navigation. New offers show an unread count beside **Offers** and a **New offer** badge on the seller's listing. Opening the inbox marks those offers as read. Offer messages are only shown to the seller; buyers cannot view sent offers in the seller inbox. Students cannot offer on their own books, and sold or unlisted books do not accept new offers. Unlisting a book does not delete offers already received for it.
+
+Offers are messages only. The app does not provide replies, email notifications, payments, or arrangements for exchanging the book. Avoid including private information in messages.
+
+## Unlist a book
+
+On one of your listings, select **Unlist book** and confirm to hide it from other students' browse pages. You can still see and manage it on your own browse page. Select **List book again** to make it publicly visible and allow new offers.
 
 ## Mark a book sold
 
@@ -31,4 +45,6 @@ Marking a book sold only records its status. The app does not process a purchase
 
 ## Expiry
 
-Sold listings are deleted at or after the seven-day threshold when the app next receives a request. If the app is idle at the expiry time, the listing remains in memory until a later request triggers cleanup. Unsold listings do not expire.
+Sold listings are deleted at or after the seven-day threshold when the app next receives a request. If the app is idle at the expiry time, the listing remains in memory until a later request triggers cleanup. Offers associated with an expired listing are deleted along with it. Unsold listings do not expire.
+
+Accounts, listings, and offers are held in memory and disappear when the application process restarts.

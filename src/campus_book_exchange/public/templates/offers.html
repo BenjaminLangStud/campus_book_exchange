@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Offers | Campus Book Exchange{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">Seller inbox</p>
+      <h1>Offers received</h1>
+      <p class="intro">Messages from students interested in your books.</p>
+    </div>
+  </section>
+
+  {% if offers %}
+    <section class="offer-list" aria-label="Received offers">
+      {% for offer, sender, listing in offers %}
+        <article class="offer-card">
+          <h2>{{ offer.message_text }}</h2>
+          <p class="offer-meta">
+            About <strong>{{ listing.title if listing else "a book listing" }}</strong>
+            from <strong>{{ sender.username if sender else "Unknown student" }}</strong>
+          </p>
+          {% if offer.proposed_price is not none %}
+            <p class="offer-price">Proposed price: €{{ "%.2f"|format(offer.proposed_price) }}</p>
+          {% endif %}
+          <time datetime="{{ offer.created_at.isoformat() }}">{{ offer.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</time>
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="empty-state">
+      <h2>No offers yet</h2>
+      <p>Offers sent on your listed books will appear here.</p>
+      <a class="button" href="{{ url_for('web.list_books') }}">Browse your books</a>
+    </section>
+  {% endif %}
+{% endblock %}

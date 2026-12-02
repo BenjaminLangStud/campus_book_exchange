@@ -82,6 +82,10 @@ class StudentAccessService:
             session.pop("student_id", None)
         return student
 
+    def get_student_by_id(self, student_id: str) -> Student | None:
+        """Return a registered student by identifier, if present."""
+        return self._repository.get_by_id(student_id)
+
     @staticmethod
     def _required_text(value: str, field_name: str) -> str:
         if not isinstance(value, str) or not value.strip():

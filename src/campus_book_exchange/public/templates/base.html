@@ -14,6 +14,12 @@
         <a href="{{ url_for('web.list_books') }}">Browse books</a>
         {% if current_student %}
           <a href="{{ url_for('web.new_book') }}">List a book</a>
+          <a class="offers-nav-link" href="{{ url_for('web.received_offers') }}">
+            Offers
+            {% if unread_offer_count %}
+              <span class="offer-count" aria-label="{{ unread_offer_count }} unread {% if unread_offer_count == 1 %}offer{% else %}offers{% endif %}">{{ unread_offer_count }}</span>
+            {% endif %}
+          </a>
           <span class="nav-user">{{ current_student.username }}</span>
           <form class="inline-form" action="{{ url_for('web.logout') }}" method="post">
             <button class="nav-button" type="submit">Log out</button>

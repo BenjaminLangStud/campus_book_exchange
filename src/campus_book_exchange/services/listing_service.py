@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
 from campus_book_exchange.models import BookListing, BookStatus
-from campus_book_exchange.repositories import BookListingRepository
+from campus_book_exchange.repositories import BookListingRepository, OfferRepository
 
 
 class InvalidListingError(ValueError):
@@ -33,10 +33,12 @@ class ListingService:
         repository: BookListingRepository,
         clock: Callable[[], datetime] | None = None,
         sold_listing_lifetime: timedelta = timedelta(days=7),
+        offer_repository: OfferRepository | None = None,
     ) -> None:
         if sold_listing_lifetime <= timedelta(0):
             raise ValueError("Sold listing lifetime must be positive.")
         self._repository = repository
+        self._offer_repository = offer_repository
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._sold_listing_lifetime = sold_listing_lifetime
 
@@ -71,9 +73,31 @@ class ListingService:
         """Return one listing by identifier, if present."""
         return self._repository.get(listing_id)
 
-    def list_listings(self) -> tuple[BookListing, ...]:
-        """Return a snapshot of all available and sold listings."""
-        return self._repository.list_all()
+    def list_listings(self, viewer_id: str | None = None) -> tuple[BookListing, ...]:
+        """Return public listings and any unlisted listings owned by the viewer."""
+        return tuple(
+            listing
+            for listing in self._repository.list_all()
+            if listing.is_listed or listing.seller_id == viewer_id
+        )
+
+    def set_listing_visibility(
+        self,
+        listing_id: str,
+        seller_id: str,
+        is_listed: bool,
+    ) -> BookListing:
+        """List or unlist a book when requested by its owner."""
+        listing = self._repository.get(listing_id)
+        if listing is None:
+            raise ListingNotFoundError("The requested book listing was not found.")
+        if listing.seller_id != seller_id:
+            raise ListingOwnershipError(
+                "Only the seller can change this listing's visibility."
+            )
+
+        listing.is_listed = is_listed
+        return listing
 
     def mark_as_sold(self, listing_id: str, seller_id: str) -> BookListing:
         """Mark a listing sold if the requesting student owns it."""
@@ -100,7 +124,9 @@ class ListingService:
             and listing.sold_at <= expiration_time
         ]
         for listing_id in expired_ids:
-            self._repository.remove(listing_id)
+            removed = self._repository.remove(listing_id)
+            if removed and self._offer_repository is not None:
+                self._offer_repository.remove_for_listing(listing_id)
         return len(expired_ids)
 
     @staticmethod

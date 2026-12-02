@@ -5,3 +5,11 @@ document.querySelectorAll("[data-confirm-sold]").forEach((form) => {
     }
   });
 });
+
+document.querySelectorAll("[data-confirm-unlist]").forEach((form) => {
+  form.addEventListener("submit", (event) => {
+    if (!window.confirm("Unlist this book? Other students will no longer see it.")) {
+      event.preventDefault();
+    }
+  });
+});

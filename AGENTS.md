@@ -12,5 +12,10 @@ Build this project modular. Follow SOLID principles and avoid using any hacky sh
 
 * Use snake_case for Variable names.
 * Use CamelCase for class names.
-* Use standard lists / dicts for data storage. Do NOT implement any persistance
 * Any python files should be strongly typed.
+
+## Git workflow
+
+- Commit task-related changes regularly in small, focused commits as meaningful milestones are completed; do not wait until the end of a large task.
+- Before each commit, review the staged diff and run the relevant tests.
+- Keep unrelated or pre-existing user changes out of a commit unless the user explicitly asks to include them.

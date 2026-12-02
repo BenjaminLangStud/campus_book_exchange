@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from campus_book_exchange.models import BookListing, Student
+from campus_book_exchange.models import BookListing, Offer, Student
 
 
 class BookListingRepository(Protocol):
@@ -25,3 +25,15 @@ class StudentRepository(Protocol):
     def get_by_id(self, student_id: str) -> Student | None: ...
 
     def get_by_username(self, username: str) -> Student | None: ...
+
+
+class OfferRepository(Protocol):
+    """Storage operations required for offer messages."""
+
+    def add(self, offer: Offer) -> None: ...
+
+    def list_for_listing(self, listing_id: str) -> tuple[Offer, ...]: ...
+
+    def mark_as_read(self, offer_ids: tuple[str, ...]) -> int: ...
+
+    def remove_for_listing(self, listing_id: str) -> int: ...

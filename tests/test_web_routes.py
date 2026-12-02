@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from flask.testing import FlaskClient
 
-from campus_book_exchange.models import BookStatus
+from campus_book_exchange.models import BookStatus, Offer
 from campus_book_exchange.services import ApplicationServices
 
 from tests.helpers import MutableClock
@@ -21,6 +21,14 @@ def _register_and_login(client: FlaskClient, username: str) -> None:
         data={"username": username, "password": "secure-password"},
     )
     assert login.status_code == 302
+
+
+def _login(client: FlaskClient, username: str) -> None:
+    response = client.post(
+        "/login",
+        data={"username": username, "password": "secure-password"},
+    )
+    assert response.status_code == 302
 
 
 def test_registration_login_and_logout_manage_session(
@@ -51,6 +59,34 @@ def test_registration_login_and_logout_manage_session(
     assert logout.status_code == 302
     with client.session_transaction() as browser_session:
         assert "student_id" not in browser_session
+
+
+def test_login_returns_to_safe_next_target_and_rejects_external_targets(
+    client: FlaskClient,
+) -> None:
+    registration = client.post(
+        "/register",
+        data={"username": "student", "password": "secure-password"},
+    )
+    assert registration.status_code == 302
+
+    next_target = "/books/example-listing/offer"
+    login = client.post(
+        "/login",
+        query_string={"next": next_target},
+        data={"username": "student", "password": "secure-password"},
+    )
+    assert login.status_code == 302
+    assert login.headers["Location"].endswith(next_target)
+
+    client.post("/logout")
+    unsafe_login = client.post(
+        "/login",
+        query_string={"next": "https://example.invalid/"},
+        data={"username": "student", "password": "secure-password"},
+    )
+    assert unsafe_login.status_code == 302
+    assert unsafe_login.headers["Location"].endswith("/books")
 
 
 def test_listing_creation_requires_login_and_displays_book_details(
@@ -94,9 +130,22 @@ def test_listing_creation_requires_login_and_displays_book_details(
 
     page = client.get("/books")
     assert page.status_code == 200
-    for book_detail in (b"Operating Systems", b"A. Writer", b"Good", b"31.25"):
+    for book_detail in (
+        b"Operating Systems",
+        b"A. Writer",
+        b"Good",
+        "€31.25".encode(),
+    ):
         assert book_detail in page.data
+    assert b"<title>Book listings | Campus Book Exchange</title>" in page.data
     assert b"Mark as sold" in page.data
+
+    client.post("/logout")
+    signed_out_page = client.get("/books")
+    assert b'<p class="offer-login-prompt">' in signed_out_page.data
+    assert b"Log in to make an offer</a>" in signed_out_page.data
+    assert b"next=" in signed_out_page.data
+    assert b"/offer" in signed_out_page.data
 
 
 def test_only_listing_owner_can_mark_a_book_sold(
@@ -138,6 +187,198 @@ def test_only_listing_owner_can_mark_a_book_sold(
     assert b"Sold" in client.get("/books").data
 
 
+def test_unlisted_book_is_only_visible_in_its_sellers_browse_view(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Unlisted title",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "10",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+    services.listing_service.set_listing_visibility(
+        listing.listing_id,
+        listing.seller_id,
+        False,
+    )
+
+    client.post("/logout")
+    _register_and_login(client, "another-student")
+    assert b"Unlisted title" not in client.get("/books").data
+
+    client.post("/logout")
+    client.post(
+        "/login",
+        data={"username": "seller", "password": "secure-password"},
+    )
+    assert b"Unlisted title" in client.get("/books").data
+
+
+def test_offer_submission_requires_login_and_inbox_is_seller_only(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Offerable book",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "30",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+
+    client.post("/logout")
+    unauthenticated = client.post(
+        f"/books/{listing.listing_id}/offer",
+        data={"message_text": "Interested", "proposed_price": "25"},
+    )
+    assert unauthenticated.status_code == 302
+    assert unauthenticated.headers["Location"].endswith("/login")
+
+    _register_and_login(client, "buyer")
+    invalid_offer = client.post(
+        f"/books/{listing.listing_id}/offer",
+        data={"message_text": " ", "proposed_price": "25"},
+    )
+    assert invalid_offer.status_code == 400
+    assert b"Message is required" in invalid_offer.data
+
+    sent = client.post(
+        f"/books/{listing.listing_id}/offer",
+        data={
+            "message_text": "Would you accept my offer?",
+            "proposed_price": "25.50",
+        },
+    )
+    assert sent.status_code == 302
+    assert b"Would you accept my offer?" not in client.get("/offers").data
+
+    client.post("/logout")
+    _login(client, "seller")
+    seller_books = client.get("/books")
+    assert b'aria-label="1 unread offer"' in seller_books.data
+    assert b"1 new" in seller_books.data
+
+    inbox = client.get("/offers")
+    assert b"Would you accept my offer?" in inbox.data
+    assert b"buyer" in inbox.data
+    assert b"25.50" in inbox.data
+    assert "€25.50".encode() in inbox.data
+    assert b"Offerable book" in inbox.data
+    assert b"unread offers" not in inbox.data
+    assert b"1 new offer" not in client.get("/books").data
+
+
+def test_offer_submission_rejects_own_hidden_and_sold_listings(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Restricted book",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "30",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+
+    self_offer = client.post(
+        f"/books/{listing.listing_id}/offer",
+        data={"message_text": "My own book"},
+    )
+    assert self_offer.status_code == 403
+
+    services.listing_service.set_listing_visibility(
+        listing.listing_id,
+        listing.seller_id,
+        False,
+    )
+    client.post("/logout")
+    _register_and_login(client, "buyer")
+    hidden_offer = client.post(
+        f"/books/{listing.listing_id}/offer",
+        data={"message_text": "Interested"},
+    )
+    assert hidden_offer.status_code == 409
+
+    client.post("/logout")
+    _login(client, "seller")
+    services.listing_service.set_listing_visibility(
+        listing.listing_id,
+        listing.seller_id,
+        True,
+    )
+    client.post(f"/books/{listing.listing_id}/sold")
+    client.post("/logout")
+    _login(client, "buyer")
+    sold_offer = client.post(
+        f"/books/{listing.listing_id}/offer",
+        data={"message_text": "Interested"},
+    )
+    assert sold_offer.status_code == 409
+
+
+def test_seller_can_unlist_and_relist_from_book_page(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Visibility book",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "30",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+    assert b"Unlist book" in client.get("/books").data
+    assert b"data-confirm-unlist" in client.get("/books").data
+
+    hidden = client.post(
+        f"/books/{listing.listing_id}/visibility",
+        data={"is_listed": "false"},
+    )
+    assert hidden.status_code == 302
+    seller_page = client.get("/books")
+    assert b"Visibility book" in seller_page.data
+    assert b"Unlisted" in seller_page.data
+    assert b"List book again" in seller_page.data
+
+    client.post("/logout")
+    _register_and_login(client, "another-student")
+    assert b"Visibility book" not in client.get("/books").data
+    unauthorized = client.post(
+        f"/books/{listing.listing_id}/visibility",
+        data={"is_listed": "true"},
+    )
+    assert unauthorized.status_code == 403
+
+    client.post("/logout")
+    _login(client, "seller")
+    relisted = client.post(
+        f"/books/{listing.listing_id}/visibility",
+        data={"is_listed": "true"},
+    )
+    assert relisted.status_code == 302
+    client.post("/logout")
+    _login(client, "another-student")
+    assert b"Visibility book" in client.get("/books").data
+
+
 def test_expired_sold_listings_are_removed_on_next_request(
     client: FlaskClient,
     clock: MutableClock,
@@ -163,6 +404,15 @@ def test_expired_sold_listings_are_removed_on_next_request(
         },
     )
     sold_listing, unsold_listing = services.listing_service.list_listings()
+    offer = Offer(
+        offer_id="offer-1",
+        listing_id=sold_listing.listing_id,
+        sender_id="buyer-1",
+        message_text="Would you accept this offer?",
+        proposed_price=None,
+        created_at=clock.current_time,
+    )
+    services.offer_repository.add(offer)
     client.post(f"/books/{sold_listing.listing_id}/sold")
 
     clock.current_time += timedelta(days=7) - timedelta(seconds=1)
@@ -177,6 +427,7 @@ def test_expired_sold_listings_are_removed_on_next_request(
     assert b"Still available" in after_expiry.data
     assert services.listing_service.get_listing(sold_listing.listing_id) is None
     assert services.listing_service.get_listing(unsold_listing.listing_id) is not None
+    assert services.offer_repository.list_for_listing(sold_listing.listing_id) == ()
 
 
 def test_templates_and_static_assets_are_served(client: FlaskClient) -> None:

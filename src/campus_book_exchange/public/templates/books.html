@@ -1,13 +1,19 @@
 {% extends "base.html" %}
 
-{% block title %}Available books | Campus Book Exchange{% endblock %}
+{% block title %}Book listings | Campus Book Exchange{% endblock %}
 
 {% block content %}
   <section class="page-heading">
     <div>
       <p class="eyebrow">Campus marketplace</p>
-      <h1>Books from fellow students</h1>
-      <p class="intro">Browse books offered by students at your university.</p>
+      <h1>Book listings</h1>
+      <p class="intro">
+        {% if current_student %}
+          Browse books offered by students and manage your own listings.
+        {% else %}
+          Browse books offered by students at your university.
+        {% endif %}
+      </p>
     </div>
     {% if current_student %}
       <a class="button" href="{{ url_for('web.new_book') }}">List a book</a>
@@ -20,11 +26,22 @@
         <article class="book-card">
           <div class="book-card-heading">
             <h2>{{ listing.title }}</h2>
-            {% if listing.status.value == "sold" %}
-              <span class="status status-sold">Sold</span>
-            {% else %}
-              <span class="status status-available">Available</span>
-            {% endif %}
+            <div class="listing-statuses">
+              {% if listing.status.value == "sold" %}
+                <span class="status status-sold">Sold</span>
+              {% else %}
+                <span class="status status-available">Available</span>
+              {% endif %}
+              {% if current_student and current_student.student_id == listing.seller_id and not listing.is_listed %}
+                <span class="status status-unlisted">Unlisted</span>
+              {% endif %}
+              {% if current_student and current_student.student_id == listing.seller_id and unread_offer_counts.get(listing.listing_id, 0) %}
+                <span class="status status-new-offer">
+                  {{ unread_offer_counts[listing.listing_id] }} new
+                  {% if unread_offer_counts[listing.listing_id] == 1 %}offer{% else %}offers{% endif %}
+                </span>
+              {% endif %}
+            </div>
           </div>
           <p class="book-author">by {{ listing.author }}</p>
           <dl class="book-details">
@@ -34,18 +51,42 @@
             </div>
             <div>
               <dt>Asking price</dt>
-              <dd>{{ "%.2f"|format(listing.asking_price) }}</dd>
+              <dd>€{{ "%.2f"|format(listing.asking_price) }}</dd>
             </div>
           </dl>
-          {% if current_student and current_student.student_id == listing.seller_id and listing.status.value == "available" %}
-            <form
-              class="sold-form"
-              action="{{ url_for('web.mark_book_sold', listing_id=listing.listing_id) }}"
-              method="post"
-              data-confirm-sold
-            >
-              <button class="button button-secondary" type="submit">Mark as sold</button>
-            </form>
+          {% if current_student and current_student.student_id == listing.seller_id %}
+            <div class="listing-actions">
+              {% if listing.status.value == "available" %}
+                <form
+                  action="{{ url_for('web.mark_book_sold', listing_id=listing.listing_id) }}"
+                  method="post"
+                  data-confirm-sold
+                >
+                  <button class="button button-secondary" type="submit">Mark as sold</button>
+                </form>
+              {% endif %}
+              <form
+                action="{{ url_for('web.update_listing_visibility', listing_id=listing.listing_id) }}"
+                method="post"
+                {% if listing.is_listed %}data-confirm-unlist{% endif %}
+              >
+                {% if listing.is_listed %}
+                  <input type="hidden" name="is_listed" value="false">
+                  <button class="button button-tertiary" type="submit">Unlist book</button>
+                {% else %}
+                  <input type="hidden" name="is_listed" value="true">
+                  <button class="button button-tertiary" type="submit">List book again</button>
+                {% endif %}
+              </form>
+            </div>
+          {% elif listing.status.value == "available" and listing.is_listed %}
+            {% if current_student %}
+              <a class="button offer-button" href="{{ url_for('web.make_offer', listing_id=listing.listing_id) }}">Make an offer</a>
+            {% else %}
+              <p class="offer-login-prompt">
+                <a href="{{ url_for('web.login', next=url_for('web.make_offer', listing_id=listing.listing_id)) }}">Log in to make an offer</a>
+              </p>
+            {% endif %}
           {% endif %}
         </article>
       {% endfor %}

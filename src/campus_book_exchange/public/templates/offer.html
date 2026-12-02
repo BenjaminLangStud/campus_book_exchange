@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Make an offer | Campus Book Exchange{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">Contact the seller</p>
+      <h1>Make an offer</h1>
+      <p class="intro">Send a message about <strong>{{ listing.title }}</strong> by {{ listing.author }}.</p>
+    </div>
+    <a class="button button-secondary" href="{{ url_for('web.list_books') }}">Back to books</a>
+  </section>
+
+  <section class="form-panel">
+    <form action="{{ url_for('web.make_offer', listing_id=listing.listing_id) }}" method="post">
+      <label for="message_text">Message</label>
+      <textarea id="message_text" name="message_text" rows="4" required>{{ request.form.get("message_text", "") }}</textarea>
+
+      <label for="proposed_price">Proposed price (€, optional)</label>
+      <input id="proposed_price" name="proposed_price" type="number" min="0.01" step="0.01" value="{{ request.form.get('proposed_price', '') }}">
+
+      <p class="form-help">Your message and offer will only be visible to the seller.</p>
+      <button class="button" type="submit">Send offer</button>
+    </form>
+  </section>
+{% endblock %}

@@ -8,6 +8,12 @@ from .listing_service import (
     ListingOwnershipError,
     ListingService,
 )
+from .offer_service import (
+    InvalidOfferError,
+    OfferListingUnavailableError,
+    OfferSelfSubmissionError,
+    OfferService,
+)
 from .student_access_service import (
     InvalidCredentialsError,
     InvalidStudentError,
@@ -24,6 +30,10 @@ __all__ = [
     "ListingNotFoundError",
     "ListingOwnershipError",
     "ListingService",
+    "InvalidOfferError",
+    "OfferListingUnavailableError",
+    "OfferSelfSubmissionError",
+    "OfferService",
     "StudentAccessService",
     "StudentAlreadyExistsError",
     "create_services",

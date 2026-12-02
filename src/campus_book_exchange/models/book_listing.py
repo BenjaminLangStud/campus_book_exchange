@@ -26,3 +26,4 @@ class BookListing:
     created_at: datetime
     status: BookStatus = BookStatus.AVAILABLE
     sold_at: datetime | None = None
+    is_listed: bool = True

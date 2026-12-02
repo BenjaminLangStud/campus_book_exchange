@@ -5,14 +5,17 @@ from decimal import Decimal
 
 import pytest
 
-from campus_book_exchange.models import BookStatus
+from campus_book_exchange.models import BookStatus, Offer
 from campus_book_exchange.services import (
     InvalidListingError,
     ListingAlreadySoldError,
     ListingOwnershipError,
     ListingService,
 )
-from campus_book_exchange.repositories import InMemoryBookListingRepository
+from campus_book_exchange.repositories import (
+    InMemoryBookListingRepository,
+    InMemoryOfferRepository,
+)
 
 from tests.helpers import MutableClock
 
@@ -97,6 +100,29 @@ def test_only_owner_can_mark_listing_sold_and_sold_time_is_immutable(
     assert listing.sold_at == sold_time
 
 
+def test_only_owner_can_unlist_and_relist_a_book(clock: MutableClock) -> None:
+    listing_service = ListingService(InMemoryBookListingRepository(), clock=clock)
+    listing = listing_service.create_listing(
+        "Book",
+        "Author",
+        "Good",
+        "12.00",
+        "seller-1",
+    )
+
+    with pytest.raises(ListingOwnershipError):
+        listing_service.set_listing_visibility(listing.listing_id, "student-2", False)
+
+    listing_service.set_listing_visibility(listing.listing_id, "seller-1", False)
+    assert listing.is_listed is False
+    assert listing_service.list_listings() == ()
+    assert listing_service.list_listings("seller-1") == (listing,)
+
+    listing_service.set_listing_visibility(listing.listing_id, "seller-1", True)
+    assert listing.is_listed is True
+    assert listing_service.list_listings() == (listing,)
+
+
 def test_expiry_removes_sold_listing_at_seven_days_but_keeps_unsold(
     clock: MutableClock,
 ) -> None:
@@ -125,3 +151,35 @@ def test_expiry_removes_sold_listing_at_seven_days_but_keeps_unsold(
     assert listing_service.remove_expired_sold_listings() == 1
     assert listing_service.get_listing(sold_listing.listing_id) is None
     assert listing_service.get_listing(unsold_listing.listing_id) is unsold_listing
+
+
+def test_expiring_listing_removes_its_offers(
+    clock: MutableClock,
+) -> None:
+    offer_repository = InMemoryOfferRepository()
+    listing_service = ListingService(
+        InMemoryBookListingRepository(),
+        clock=clock,
+        offer_repository=offer_repository,
+    )
+    listing = listing_service.create_listing(
+        "Book",
+        "Author",
+        "Good",
+        "12.00",
+        "seller-1",
+    )
+    offer = Offer(
+        offer_id="offer-1",
+        listing_id=listing.listing_id,
+        sender_id="buyer-1",
+        message_text="Would you accept this offer?",
+        proposed_price=None,
+        created_at=clock.current_time,
+    )
+    offer_repository.add(offer)
+    listing_service.mark_as_sold(listing.listing_id, "seller-1")
+
+    clock.current_time += timedelta(days=7)
+    assert listing_service.remove_expired_sold_listings() == 1
+    assert offer_repository.list_for_listing(listing.listing_id) == ()
