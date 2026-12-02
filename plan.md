@@ -239,7 +239,7 @@ Replace process-local student, listing, and offer storage with a lightweight SQL
   - Ensure repository operations close or release connections reliably and do not share an unsafe global connection across requests.
   - Surface database initialization and operation failures rather than silently falling back to in-memory storage.
 
-- [ ] **24. Add focused repository and persistence tests**
+- [x] **24. Add focused repository and persistence tests**
   - Verify students, listings, and offers can be stored, retrieved, and reconstructed with their domain values intact.
   - Verify username uniqueness remains case-insensitive, offer read state persists, and deleting a listing removes its offers.
   - Verify repository writes roll back cleanly when an operation fails.
