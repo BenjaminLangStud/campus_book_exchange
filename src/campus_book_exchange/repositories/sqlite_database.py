@@ -31,6 +31,7 @@ class SQLiteDatabase:
         connection.row_factory = sqlite3.Row
         try:
             connection.execute("PRAGMA foreign_keys = ON")
+            connection.execute("PRAGMA busy_timeout = 5000")
             yield connection
             connection.commit()
         except Exception:

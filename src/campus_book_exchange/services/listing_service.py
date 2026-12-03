@@ -6,7 +6,11 @@ from decimal import Decimal
 from uuid import uuid4
 
 from campus_book_exchange.models import BookListing, BookStatus
-from campus_book_exchange.repositories import BookListingRepository, OfferRepository
+from campus_book_exchange.repositories import (
+    BookListingRepository,
+    ListingTransitionStatus,
+    OfferRepository,
+)
 from campus_book_exchange.validation import (
     InvalidMonetaryValue,
     MAX_MONEY,
@@ -102,48 +106,93 @@ class ListingService:
         is_listed: bool,
     ) -> BookListing:
         """List or unlist a book when requested by its owner."""
-        listing = self._repository.get(listing_id)
-        if listing is None:
+        status = self._repository.set_visibility(
+            listing_id,
+            seller_id,
+            is_listed,
+        )
+        if status is ListingTransitionStatus.NOT_FOUND:
             raise ListingNotFoundError("The requested book listing was not found.")
-        if listing.seller_id != seller_id:
+        if status is ListingTransitionStatus.NOT_OWNER:
             raise ListingOwnershipError(
                 "Only the seller can change this listing's visibility."
             )
-
-        listing.is_listed = is_listed
-        self._repository.update(listing)
+        listing = self._repository.get(listing_id)
+        if listing is None:
+            raise ListingNotFoundError("The requested book listing was not found.")
         return listing
 
     def mark_as_sold(self, listing_id: str, seller_id: str) -> BookListing:
         """Mark a listing sold if the requesting student owns it."""
+        status = self._repository.mark_sold(
+            listing_id,
+            seller_id,
+            self._now(),
+        )
+        if status is ListingTransitionStatus.NOT_FOUND:
+            raise ListingNotFoundError("The requested book listing was not found.")
+        if status is ListingTransitionStatus.NOT_OWNER:
+            raise ListingOwnershipError("Only the seller can mark this book as sold.")
+        if status is ListingTransitionStatus.ALREADY_SOLD:
+            raise ListingAlreadySoldError("This book listing is already sold.")
         listing = self._repository.get(listing_id)
         if listing is None:
             raise ListingNotFoundError("The requested book listing was not found.")
-        if listing.seller_id != seller_id:
-            raise ListingOwnershipError("Only the seller can mark this book as sold.")
-        if listing.status is BookStatus.SOLD:
-            raise ListingAlreadySoldError("This book listing is already sold.")
-
-        listing.status = BookStatus.SOLD
-        listing.sold_at = self._now()
-        self._repository.update(listing)
         return listing
 
     def remove_expired_sold_listings(self) -> int:
         """Remove sold listings whose seven-day retention period has elapsed."""
         expiration_time = self._now() - self._sold_listing_lifetime
-        expired_ids = [
-            listing.listing_id
-            for listing in self._repository.list_all()
-            if listing.status is BookStatus.SOLD
-            and listing.sold_at is not None
-            and listing.sold_at <= expiration_time
-        ]
+        expired_ids = self._repository.remove_expired_sold(expiration_time)
         for listing_id in expired_ids:
-            removed = self._repository.remove(listing_id)
-            if removed and self._offer_repository is not None:
+            if self._offer_repository is not None:
                 self._offer_repository.remove_for_listing(listing_id)
         return len(expired_ids)
+
+    def update_listing(
+        self,
+        listing_id: str,
+        seller_id: str,
+        title: str,
+        author: str,
+        condition: str,
+        asking_price: Decimal | str,
+    ) -> BookListing:
+        """Validate and update editable fields for a listing owner."""
+        listing = self._repository.get(listing_id)
+        if listing is None:
+            raise ListingNotFoundError("The requested book listing was not found.")
+        if listing.seller_id != seller_id:
+            raise ListingOwnershipError("Only the seller can edit this book.")
+
+        clean_title = self._required_text(title, "Title", MAX_TITLE_LENGTH)
+        clean_author = self._required_text(author, "Author", MAX_AUTHOR_LENGTH)
+        clean_condition = self._required_text(
+            condition,
+            "Condition",
+            MAX_CONDITION_LENGTH,
+        )
+        price = self._parse_price(asking_price)
+        listing.title = clean_title
+        listing.author = clean_author
+        listing.condition = clean_condition
+        listing.asking_price = price
+        self._repository.update(listing)
+        return listing
+
+    def delete_listing(
+        self,
+        listing_id: str,
+        seller_id: str,
+    ) -> None:
+        """Permanently remove a listing owned by the requester."""
+        status = self._repository.remove_if_owned(listing_id, seller_id)
+        if status is ListingTransitionStatus.NOT_FOUND:
+            raise ListingNotFoundError("The requested book listing was not found.")
+        if status is ListingTransitionStatus.NOT_OWNER:
+            raise ListingOwnershipError("Only the seller can delete this book.")
+        if self._offer_repository is not None:
+            self._offer_repository.remove_for_listing(listing_id)
 
     @staticmethod
     def _required_text(

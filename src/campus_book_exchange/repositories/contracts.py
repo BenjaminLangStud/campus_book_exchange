@@ -1,6 +1,7 @@
 """Repository interfaces used by application services."""
 
 from enum import Enum
+from datetime import datetime
 from typing import Protocol
 
 from campus_book_exchange.models import BookListing, Offer, Student
@@ -18,6 +19,31 @@ class BookListingRepository(Protocol):
     def list_all(self) -> tuple[BookListing, ...]: ...
 
     def remove(self, listing_id: str) -> bool: ...
+
+    def mark_sold(
+        self,
+        listing_id: str,
+        seller_id: str,
+        sold_at: datetime,
+    ) -> "ListingTransitionStatus": ...
+
+    def set_visibility(
+        self,
+        listing_id: str,
+        seller_id: str,
+        is_listed: bool,
+    ) -> "ListingTransitionStatus": ...
+
+    def remove_if_owned(
+        self,
+        listing_id: str,
+        seller_id: str,
+    ) -> "ListingTransitionStatus": ...
+
+    def remove_expired_sold(
+        self,
+        expiration_time: datetime,
+    ) -> tuple[str, ...]: ...
 
 
 class StudentRepository(Protocol):
@@ -54,3 +80,12 @@ class OfferCreationStatus(str, Enum):
     LISTING_NOT_FOUND = "listing_not_found"
     SELF_SUBMISSION = "self_submission"
     UNAVAILABLE = "unavailable"
+
+
+class ListingTransitionStatus(str, Enum):
+    """Outcome of an owner-authorized listing transition."""
+
+    UPDATED = "updated"
+    NOT_FOUND = "not_found"
+    NOT_OWNER = "not_owner"
+    ALREADY_SOLD = "already_sold"

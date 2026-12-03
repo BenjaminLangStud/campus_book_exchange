@@ -1,12 +1,14 @@
 """SQLite storage for book listings."""
 
 import sqlite3
+from datetime import datetime
 from decimal import Decimal
 
 from campus_book_exchange.models import BookListing, BookStatus
 
 from .sqlite_database import SQLiteDatabase
 from .sqlite_utils import deserialize_datetime, serialize_datetime
+from .contracts import ListingTransitionStatus
 
 
 class SQLiteBookListingRepository:
@@ -104,6 +106,125 @@ class SQLiteBookListingRepository:
                 (listing_id,),
             )
         return cursor.rowcount > 0
+
+    def mark_sold(
+        self,
+        listing_id: str,
+        seller_id: str,
+        sold_at: datetime,
+    ) -> ListingTransitionStatus:
+        """Atomically verify ownership and mark a listing sold."""
+        with self._database.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT seller_id, status FROM book_listings WHERE listing_id = ?",
+                (listing_id,),
+            ).fetchone()
+            if row is None:
+                return ListingTransitionStatus.NOT_FOUND
+            if str(row["seller_id"]) != seller_id:
+                return ListingTransitionStatus.NOT_OWNER
+            if str(row["status"]) == BookStatus.SOLD.value:
+                return ListingTransitionStatus.ALREADY_SOLD
+            cursor = connection.execute(
+                """
+                UPDATE book_listings
+                SET status = ?, sold_at = ?
+                WHERE listing_id = ? AND seller_id = ? AND status = ?
+                """,
+                (
+                    BookStatus.SOLD.value,
+                    serialize_datetime(sold_at),
+                    listing_id,
+                    seller_id,
+                    BookStatus.AVAILABLE.value,
+                ),
+            )
+        return (
+            ListingTransitionStatus.UPDATED
+            if cursor.rowcount == 1
+            else ListingTransitionStatus.ALREADY_SOLD
+        )
+
+    def set_visibility(
+        self,
+        listing_id: str,
+        seller_id: str,
+        is_listed: bool,
+    ) -> ListingTransitionStatus:
+        """Atomically verify ownership and update visibility."""
+        with self._database.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT seller_id FROM book_listings WHERE listing_id = ?",
+                (listing_id,),
+            ).fetchone()
+            if row is None:
+                return ListingTransitionStatus.NOT_FOUND
+            if str(row["seller_id"]) != seller_id:
+                return ListingTransitionStatus.NOT_OWNER
+            cursor = connection.execute(
+                """
+                UPDATE book_listings
+                SET is_listed = ?
+                WHERE listing_id = ? AND seller_id = ?
+                """,
+                (int(is_listed), listing_id, seller_id),
+            )
+        return (
+            ListingTransitionStatus.UPDATED
+            if cursor.rowcount == 1
+            else ListingTransitionStatus.NOT_FOUND
+        )
+
+    def remove_if_owned(
+        self,
+        listing_id: str,
+        seller_id: str,
+    ) -> ListingTransitionStatus:
+        """Atomically delete a listing when requested by its owner."""
+        with self._database.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT seller_id FROM book_listings WHERE listing_id = ?",
+                (listing_id,),
+            ).fetchone()
+            if row is None:
+                return ListingTransitionStatus.NOT_FOUND
+            if str(row["seller_id"]) != seller_id:
+                return ListingTransitionStatus.NOT_OWNER
+            cursor = connection.execute(
+                "DELETE FROM book_listings WHERE listing_id = ? AND seller_id = ?",
+                (listing_id, seller_id),
+            )
+        return (
+            ListingTransitionStatus.UPDATED
+            if cursor.rowcount == 1
+            else ListingTransitionStatus.NOT_FOUND
+        )
+
+    def remove_expired_sold(
+        self,
+        expiration_time: datetime,
+    ) -> tuple[str, ...]:
+        """Atomically remove expired sold listings and cascade their offers."""
+        with self._database.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            rows = connection.execute(
+                """
+                SELECT listing_id
+                FROM book_listings
+                WHERE status = ? AND sold_at IS NOT NULL AND sold_at <= ?
+                """,
+                (BookStatus.SOLD.value, serialize_datetime(expiration_time)),
+            ).fetchall()
+            expired_ids = tuple(str(row["listing_id"]) for row in rows)
+            if expired_ids:
+                connection.executemany(
+                    "DELETE FROM book_listings WHERE listing_id = ?",
+                    ((listing_id,) for listing_id in expired_ids),
+                )
+        return expired_ids
 
     @staticmethod
     def _listing_from_row(row: sqlite3.Row) -> BookListing:

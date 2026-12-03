@@ -214,6 +214,71 @@ def new_book() -> RouteResponse:
     return render_template("new_book.html")
 
 
+@web.route("/books/<listing_id>/edit", methods=["GET", "POST"])
+def edit_book(listing_id: str) -> RouteResponse:
+    """Edit editable listing fields when requested by the owner."""
+    student = _require_student()
+    if student is None:
+        return redirect(url_for("web.login"))
+
+    listing_service = _services().listing_service
+    listing = listing_service.get_listing(listing_id)
+    if listing is None:
+        return render_template(
+            "error.html",
+            message="The requested book listing was not found.",
+        ), 404
+
+    if request.method == "POST":
+        try:
+            listing_service.update_listing(
+                listing_id=listing_id,
+                seller_id=student.student_id,
+                title=request.form.get("title", ""),
+                author=request.form.get("author", ""),
+                condition=request.form.get("condition", ""),
+                asking_price=request.form.get("asking_price", ""),
+            )
+        except ListingNotFoundError as error:
+            return render_template("error.html", message=str(error)), 404
+        except ListingOwnershipError as error:
+            return render_template("error.html", message=str(error)), 403
+        except InvalidListingError as error:
+            flash(str(error), "error")
+            return render_template("edit_book.html", listing=listing), 400
+
+        flash("Your book listing has been updated.", "success")
+        return redirect(url_for("web.list_books"))
+
+    if listing.seller_id != student.student_id:
+        return render_template(
+            "error.html",
+            message="Only the seller can edit this book.",
+        ), 403
+    return render_template("edit_book.html", listing=listing)
+
+
+@web.post("/books/<listing_id>/delete")
+def delete_book(listing_id: str) -> RouteResponse:
+    """Permanently delete a listing when requested by its owner."""
+    student = _require_student()
+    if student is None:
+        return redirect(url_for("web.login"))
+
+    try:
+        _services().listing_service.delete_listing(
+            listing_id,
+            student.student_id,
+        )
+    except ListingNotFoundError as error:
+        return render_template("error.html", message=str(error)), 404
+    except ListingOwnershipError as error:
+        return render_template("error.html", message=str(error)), 403
+
+    flash("Your book listing has been deleted.", "success")
+    return redirect(url_for("web.list_books"))
+
+
 @web.post("/books/<listing_id>/sold")
 def mark_book_sold(listing_id: str) -> RouteResponse:
     """Mark a listing sold when requested by its owner."""

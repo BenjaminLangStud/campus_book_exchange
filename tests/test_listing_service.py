@@ -185,6 +185,49 @@ def test_only_owner_can_unlist_and_relist_a_book(clock: MutableClock) -> None:
     assert listing_service.list_listings() == (listing,)
 
 
+def test_owner_can_edit_and_delete_listing(clock: MutableClock) -> None:
+    offer_repository = InMemoryOfferRepository()
+    listing_service = ListingService(
+        InMemoryBookListingRepository(),
+        clock=clock,
+        offer_repository=offer_repository,
+    )
+    listing = listing_service.create_listing(
+        "Old title",
+        "Old author",
+        "Good",
+        "12.00",
+        "seller-1",
+    )
+
+    with pytest.raises(ListingOwnershipError):
+        listing_service.update_listing(
+            listing.listing_id,
+            "student-2",
+            "New title",
+            "New author",
+            "Fair",
+            "15.00",
+        )
+
+    updated = listing_service.update_listing(
+        listing.listing_id,
+        "seller-1",
+        "New title",
+        "New author",
+        "Fair",
+        "15.00",
+    )
+    assert updated.title == "New title"
+    assert updated.asking_price == Decimal("15.00")
+
+    with pytest.raises(ListingOwnershipError):
+        listing_service.delete_listing(listing.listing_id, "student-2")
+
+    listing_service.delete_listing(listing.listing_id, "seller-1")
+    assert listing_service.get_listing(listing.listing_id) is None
+
+
 def test_expiry_removes_sold_listing_at_seven_days_but_keeps_unsold(
     clock: MutableClock,
 ) -> None:

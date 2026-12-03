@@ -19,7 +19,7 @@
   --space-6: 1.5rem;
   --content-max: 70rem;
   --radius: 0.75rem;
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   color: var(--ink-strong);
   background: var(--canvas);
   font-synthesis: none;
@@ -295,6 +295,18 @@ h2 {
   background: #edf2f0;
   border-color: transparent;
   transform: none;
+}
+
+.button-danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: #e8bcbc;
+}
+
+.button-danger:hover {
+  color: #fff;
+  background: var(--danger);
+  border-color: var(--danger);
 }
 
 .book-grid {

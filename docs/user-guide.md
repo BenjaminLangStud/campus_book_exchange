@@ -37,6 +37,12 @@ Offers are messages only. The app does not provide replies, email notifications,
 
 On one of your listings, select **Unlist book** and confirm to hide it from other students' browse pages. You can still see and manage it on your own browse page. Select **List book again** to make it publicly visible and allow new offers.
 
+## Edit or delete a book
+
+On a listing you own, select **Edit book** to change its title, author, condition, or asking price. The listing keeps its current sold or listed status.
+
+Select **Delete book** and confirm to permanently remove the listing. All offers associated with the deleted listing are removed. Only the seller can edit or delete their listing.
+
 ## Mark a book sold
 
 On an available listing owned by the current account, select **Mark as sold** and confirm the action. The listing remains visible with a **Sold** label for seven days from the time it was marked sold. Other accounts cannot mark the listing sold.

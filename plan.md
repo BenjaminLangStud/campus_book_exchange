@@ -361,19 +361,19 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
   - Map repository-level transaction conflicts to existing `ListingNotFoundError`, `OfferSelfSubmissionError`, or `OfferListingUnavailableError` domain errors.
   - Keep the in-memory repository implementation behaviorally equivalent for isolated service tests.
 
-- [ ] **29.2. Add atomic listing transitions**
+- [x] **29.2. Add atomic listing transitions**
   - Add repository operations or conditional updates for marking a listing sold and changing visibility.
   - Prevent a sold listing from being marked sold again without relying only on a prior read.
   - Prevent contradictory visibility transitions where the listing state is changed by another process.
   - Retain the listing-owner checks in services and enforce them in repository operations where appropriate.
 
-- [ ] **29.3. Make offer and listing cleanup consistent**
+- [x] **29.3. Make offer and listing cleanup consistent**
   - Keep expiry cleanup and associated offer deletion in a transaction.
   - Ensure a listing is not deleted if its offers cannot be removed because of a database failure.
   - Use foreign-key cascading as an additional safeguard for offer deletion.
   - Continue to run cleanup at the start of incoming requests while documenting that an idle app does not schedule expiry work.
 
-- [ ] **29.4. Harden SQLite concurrent access**
+- [x] **29.4. Harden SQLite concurrent access**
   - Configure a SQLite busy timeout for short lock contention.
   - Add WAL mode or a documented alternative if concurrent write testing requires it.
   - Define a retry policy only for transient lock failures, not for validation or ownership errors.
@@ -391,26 +391,26 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
 
 **Goal:** Let sellers correct or remove listings they own while keeping public and offer behavior consistent.
 
-- [ ] **30.1. Extend repository and service contracts**
+- [x] **30.1. Extend repository and service contracts**
   - Add methods to retrieve and update editable listing fields.
   - Add an owner-only edit operation for title, author, condition, and asking price.
   - Add an owner-only permanent deletion operation.
   - Keep editing and deletion behavior separate from mark-as-sold and visibility operations.
 
-- [ ] **30.2. Define lifecycle rules**
+- [x] **30.2. Define lifecycle rules**
   - Allow editing available and sold listings retained in the current seven-day period.
   - Decide whether editing a sold listing changes public status or only its book details; preserve the Sold label in the initial implementation.
   - Allow sellers to permanently delete available, sold, or unlisted listings.
   - Delete associated offers when a listing is permanently deleted.
 
-- [ ] **30.3. Add the editing interface**
+- [x] **30.3. Add the editing interface**
   - Add an owner-only `/books/<listing_id>/edit` GET/POST route.
   - Pre-populate the existing listing form and preserve validation feedback.
   - Add a clearly labeled edit action next to existing seller controls.
   - Add a delete POST action with a destructive-action confirmation.
   - Redirect deleted or edited listings appropriately and avoid exposing stale offer links.
 
-- [ ] **30.4. Update public and seller views**
+- [x] **30.4. Update public and seller views**
   - Show edited details consistently on browse cards and offer pages.
   - Remove deleted listings from public browse and seller views immediately.
   - Add success and error feedback for edit and delete actions.

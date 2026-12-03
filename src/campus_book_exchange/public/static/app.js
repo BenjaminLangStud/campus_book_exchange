@@ -13,3 +13,11 @@ document.querySelectorAll("[data-confirm-unlist]").forEach((form) => {
     }
   });
 });
+
+document.querySelectorAll("[data-confirm-delete]").forEach((form) => {
+  form.addEventListener("submit", (event) => {
+    if (!window.confirm("Permanently delete this book and all of its offers?")) {
+      event.preventDefault();
+    }
+  });
+});

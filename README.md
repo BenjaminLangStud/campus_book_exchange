@@ -31,6 +31,8 @@ python -m campus_book_exchange
 
 Open the local address printed by Flask. Students can register, log in, browse books, list their own books with asking prices in euros (€), and send an offer message with an optional proposed price in euros. Sellers can view offers for their listings, mark their own books sold, and unlist or relist them. Other students cannot manage someone else's listings or view offers sent to another seller.
 
+Listing owners can edit title, author, condition, and asking price or permanently delete their listings. Deleting a listing also removes offers associated with it.
+
 Set `CAMPUS_BOOK_EXCHANGE_SECRET_KEY` to a secure secret so signed-in sessions remain valid across restarts. If it is unset, the app generates a key for the current process.
 
 Student usernames may contain 2–32 characters, and passwords must contain 6–128 characters. Offer messages are limited to 2,000 characters. Asking and proposed prices must be positive, no greater than €999,999.99, and use no more than two decimal places.

@@ -1,6 +1,7 @@
 """Integration tests for account and book-listing routes."""
 
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from flask import Flask
@@ -489,6 +490,56 @@ def test_seller_can_unlist_and_relist_from_book_page(
     client.post("/logout")
     _login(client, "another-student")
     assert b"Visibility book" in client.get("/books").data
+
+
+def test_seller_can_edit_and_delete_listing(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Original title",
+            "author": "Old author",
+            "condition": "Good",
+            "asking_price": "20",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+
+    edit_page = client.get(f"/books/{listing.listing_id}/edit")
+    assert edit_page.status_code == 200
+    assert b"Original title" in edit_page.data
+
+    edited = client.post(
+        f"/books/{listing.listing_id}/edit",
+        data={
+            "title": "Updated title",
+            "author": "New author",
+            "condition": "Fair",
+            "asking_price": "18.50",
+        },
+    )
+    assert edited.status_code == 302
+    persisted = services.listing_service.get_listing(listing.listing_id)
+    assert persisted is not None
+    assert persisted.title == "Updated title"
+    assert persisted.asking_price == Decimal("18.50")
+
+    client.post("/logout")
+    _register_and_login(client, "other-student")
+    unauthorized_edit = client.get(f"/books/{listing.listing_id}/edit")
+    assert unauthorized_edit.status_code == 403
+    unauthorized_delete = client.post(f"/books/{listing.listing_id}/delete")
+    assert unauthorized_delete.status_code == 403
+    assert services.listing_service.get_listing(listing.listing_id) is not None
+
+    client.post("/logout")
+    _login(client, "seller")
+    deleted = client.post(f"/books/{listing.listing_id}/delete")
+    assert deleted.status_code == 302
+    assert services.listing_service.get_listing(listing.listing_id) is None
 
 
 def test_expired_sold_listings_are_removed_on_next_request(
