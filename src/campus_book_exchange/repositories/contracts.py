@@ -2,9 +2,40 @@
 
 from enum import Enum
 from datetime import datetime
+from dataclasses import dataclass
+from decimal import Decimal
 from typing import Protocol
 
 from campus_book_exchange.models import BookListing, Offer, Student
+
+
+@dataclass(frozen=True, slots=True)
+class ListingQuery:
+    """Browse filters, sorting, and pagination."""
+
+    search: str = ""
+    status: str = "all"
+    condition: str = ""
+    minimum_price: Decimal | None = None
+    maximum_price: Decimal | None = None
+    sort: str = "newest"
+    page: int = 1
+    page_size: int = 20
+    viewer_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ListingPage:
+    """One page of listings and its result count."""
+
+    listings: tuple[BookListing, ...]
+    total_count: int
+    page: int
+    page_size: int
+
+    @property
+    def page_count(self) -> int:
+        return max(1, (self.total_count + self.page_size - 1) // self.page_size)
 
 
 class BookListingRepository(Protocol):
@@ -44,6 +75,8 @@ class BookListingRepository(Protocol):
         self,
         expiration_time: datetime,
     ) -> tuple[str, ...]: ...
+
+    def query_listings(self, query: ListingQuery) -> ListingPage: ...
 
 
 class StudentRepository(Protocol):

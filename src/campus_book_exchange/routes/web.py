@@ -22,6 +22,7 @@ from campus_book_exchange.services import (
     InvalidOfferError,
     InvalidCredentialsError,
     InvalidListingError,
+    InvalidListingQueryError,
     InvalidStudentError,
     ListingAlreadySoldError,
     ListingNotFoundError,
@@ -166,9 +167,34 @@ def list_books() -> str:
     """Show all available and not-yet-expired sold listings."""
     student = _current_student()
     services = _services()
-    listings = services.listing_service.list_listings(
-        viewer_id=student.student_id if student is not None else None
-    )
+    search = request.args.get("q", "").strip()
+    status = request.args.get("status", "all").strip()
+    condition = request.args.get("condition", "").strip()
+    minimum_price = request.args.get("min_price", "").strip()
+    maximum_price = request.args.get("max_price", "").strip()
+    sort = request.args.get("sort", "newest").strip()
+    try:
+        page_number = int(request.args.get("page", "1"))
+    except (TypeError, ValueError):
+        page_number = 1
+
+    try:
+        listing_page = services.listing_service.browse_listings(
+            viewer_id=student.student_id if student is not None else None,
+            search=search,
+            status=status,
+            condition=condition,
+            minimum_price=minimum_price,
+            maximum_price=maximum_price,
+            sort=sort,
+            page=page_number,
+        )
+    except InvalidListingQueryError as error:
+        flash(str(error), "error")
+        listing_page = services.listing_service.browse_listings(
+            viewer_id=student.student_id if student is not None else None,
+        )
+    listings = listing_page.listings
     unread_offer_counts = (
         {
             listing.listing_id: services.offer_service.unread_for_listing(
@@ -185,6 +211,13 @@ def list_books() -> str:
         "books.html",
         listings=listings,
         unread_offer_counts=unread_offer_counts,
+        listing_page=listing_page,
+        search=search,
+        status=status,
+        condition=condition,
+        minimum_price=minimum_price,
+        maximum_price=maximum_price,
+        sort=sort,
     )
 
 

@@ -4,6 +4,7 @@ from .container import ApplicationServices, create_services
 from .listing_service import (
     InvalidListingError,
     ListingAlreadySoldError,
+    InvalidListingQueryError,
     ListingNotFoundError,
     ListingOwnershipError,
     ListingService,
@@ -25,6 +26,7 @@ __all__ = [
     "ApplicationServices",
     "InvalidCredentialsError",
     "InvalidListingError",
+    "InvalidListingQueryError",
     "InvalidStudentError",
     "ListingAlreadySoldError",
     "ListingNotFoundError",

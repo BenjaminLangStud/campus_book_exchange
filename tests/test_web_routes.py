@@ -594,6 +594,46 @@ def test_expired_sold_listings_are_removed_on_next_request(
     assert services.offer_repository.list_for_listing(sold_listing.listing_id) == ()
 
 
+def test_browse_filters_and_pagination_are_rendered(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Searchable Algorithms",
+            "author": "Ada Author",
+            "condition": "Good",
+            "asking_price": "25",
+        },
+    )
+    page = client.get(
+        "/books",
+        query_string={
+            "q": "ada",
+            "status": "available",
+            "condition": "Good",
+            "sort": "price_low",
+        },
+    )
+    assert page.status_code == 200
+    assert b"Searchable Algorithms" in page.data
+    assert b'name="q"' in page.data
+    assert b'name="status"' in page.data
+
+    no_results = client.get("/books", query_string={"q": "not-present"})
+    assert b"No matching books" in no_results.data
+    assert b"Reset" in no_results.data
+
+    invalid_filters = client.get(
+        "/books",
+        query_string={"min_price": "30", "max_price": "20"},
+    )
+    assert invalid_filters.status_code == 200
+    assert b"Minimum price cannot exceed maximum price" in invalid_filters.data
+
+
 def test_templates_and_static_assets_are_served(client: FlaskClient) -> None:
     assert client.get("/").status_code == 302
     assert client.get("/static/styles.css").status_code == 200

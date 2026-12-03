@@ -10,6 +10,8 @@ from campus_book_exchange.repositories import (
     BookListingRepository,
     ListingTransitionStatus,
     OfferRepository,
+    ListingPage,
+    ListingQuery,
 )
 from campus_book_exchange.validation import (
     InvalidMonetaryValue,
@@ -37,6 +39,10 @@ class ListingOwnershipError(PermissionError):
 
 class ListingAlreadySoldError(ValueError):
     """Raised when a sold listing is marked sold again."""
+
+
+class InvalidListingQueryError(ValueError):
+    """Raised when browse filters or pagination are invalid."""
 
 
 class ListingService:
@@ -98,6 +104,53 @@ class ListingService:
             for listing in self._repository.list_all()
             if listing.is_listed or listing.seller_id == viewer_id
         )
+
+    def browse_listings(
+        self,
+        *,
+        viewer_id: str | None = None,
+        search: str = "",
+        status: str = "all",
+        condition: str = "",
+        minimum_price: Decimal | str | None = None,
+        maximum_price: Decimal | str | None = None,
+        sort: str = "newest",
+        page: int = 1,
+    ) -> ListingPage:
+        """Validate browse parameters and return a paginated listing page."""
+        if status not in {"all", "available", "sold"}:
+            raise InvalidListingQueryError("Status filter is invalid.")
+        if sort not in {"newest", "price_low", "price_high", "title"}:
+            raise InvalidListingQueryError("Sort option is invalid.")
+        if not isinstance(page, int) or isinstance(page, bool) or page < 1:
+            raise InvalidListingQueryError("Page must be a positive number.")
+        if len(search) > 160:
+            raise InvalidListingQueryError("Search text is too long.")
+        if len(condition) > MAX_CONDITION_LENGTH:
+            raise InvalidListingQueryError("Condition filter is too long.")
+
+        minimum = self._parse_optional_query_price(minimum_price)
+        maximum = self._parse_optional_query_price(maximum_price)
+        if (
+            minimum is not None
+            and maximum is not None
+            and minimum > maximum
+        ):
+            raise InvalidListingQueryError(
+                "Minimum price cannot exceed maximum price."
+            )
+        query = ListingQuery(
+            search=search.strip(),
+            status=status,
+            condition=condition.strip(),
+            minimum_price=minimum,
+            maximum_price=maximum,
+            sort=sort,
+            page=page,
+            page_size=20,
+            viewer_id=viewer_id,
+        )
+        return self._repository.query_listings(query)
 
     def set_listing_visibility(
         self,
@@ -221,6 +274,19 @@ class ListingService:
                 ) from error
             raise InvalidListingError(
                 "Asking price must be a positive amount no greater than EUR 999999.99."
+            ) from error
+
+    @staticmethod
+    def _parse_optional_query_price(
+        value: Decimal | str | None,
+    ) -> Decimal | None:
+        if value is None or value == "":
+            return None
+        try:
+            return normalize_positive_money(value, MAX_ASKING_PRICE)
+        except InvalidMonetaryValue as error:
+            raise InvalidListingQueryError(
+                "Price filters must be positive amounts no greater than EUR 999999.99."
             ) from error
 
     def _now(self) -> datetime:

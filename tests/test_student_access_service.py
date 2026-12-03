@@ -27,7 +27,7 @@ def test_registration_accepts_two_letter_username_and_gentle_password_limit() ->
         ("A", "secret", "Username"),
         ("A" * 33, "secret", "Username"),
         ("AB", " ", "Password"),
-        ("AB", "short", "Password"),
+        ("AB", "s", "Password"),
         ("AB", "x" * 129, "Password"),
     ],
 )

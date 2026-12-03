@@ -4,6 +4,8 @@ from .book_listing_repository import InMemoryBookListingRepository
 from .contracts import (
     BookListingRepository,
     ListingTransitionStatus,
+    ListingQuery,
+    ListingPage,
     OfferCreationStatus,
     OfferRepository,
     StudentRepository,
@@ -23,6 +25,8 @@ __all__ = [
     "OfferRepository",
     "OfferCreationStatus",
     "ListingTransitionStatus",
+    "ListingQuery",
+    "ListingPage",
     "SQLiteBookListingRepository",
     "SQLiteDatabase",
     "SQLiteOfferRepository",

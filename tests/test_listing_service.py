@@ -185,6 +185,39 @@ def test_only_owner_can_unlist_and_relist_a_book(clock: MutableClock) -> None:
     assert listing_service.list_listings() == (listing,)
 
 
+def test_browse_listings_filters_sorts_and_paginates(
+    clock: MutableClock,
+) -> None:
+    listing_service = ListingService(InMemoryBookListingRepository(), clock=clock)
+    listing_service.create_listing("Algorithms", "Ada Author", "Good", "25", "seller-1")
+    listing_service.create_listing("Databases", "Grace Author", "Fair", "15", "seller-1")
+    listing_service.create_listing("Algebra", "Lin Author", "Good", "20", "seller-2")
+
+    search_page = listing_service.browse_listings(
+        search="ada",
+        sort="title",
+    )
+    assert search_page.total_count == 1
+    assert search_page.listings[0].title == "Algorithms"
+
+    condition_page = listing_service.browse_listings(condition="Good")
+    assert condition_page.total_count == 2
+
+    price_page = listing_service.browse_listings(
+        minimum_price="18",
+        maximum_price="22",
+        sort="price_low",
+    )
+    assert price_page.total_count == 1
+    assert price_page.listings[0].title == "Algebra"
+
+    first_page = listing_service.browse_listings(page=1)
+    assert first_page.total_count == 3
+    assert len(first_page.listings) == 3
+    clamped_page = listing_service.browse_listings(page=999)
+    assert clamped_page.page == 1
+
+
 def test_owner_can_edit_and_delete_listing(clock: MutableClock) -> None:
     offer_repository = InMemoryOfferRepository()
     listing_service = ListingService(

@@ -6,7 +6,7 @@ from threading import RLock
 from campus_book_exchange.models import BookListing
 from campus_book_exchange.models import BookStatus
 
-from .contracts import ListingTransitionStatus
+from .contracts import ListingPage, ListingQuery, ListingTransitionStatus
 
 
 class InMemoryBookListingRepository:
@@ -111,3 +111,90 @@ class InMemoryBookListingRepository:
             for listing_id in expired_ids:
                 del self._listings[listing_id]
             return expired_ids
+
+    def query_listings(self, query: ListingQuery) -> ListingPage:
+        """Filter, sort, and paginate listings in memory."""
+        with self._lock:
+            search = query.search.strip().casefold()
+            candidates = [
+                listing
+                for listing in self._listings.values()
+                if listing.is_listed or listing.seller_id == query.viewer_id
+            ]
+            if search:
+                candidates = [
+                    listing
+                    for listing in candidates
+                    if search in listing.title.casefold()
+                    or search in listing.author.casefold()
+                ]
+            if query.status == "available":
+                candidates = [
+                    listing
+                    for listing in candidates
+                    if listing.status is BookStatus.AVAILABLE
+                ]
+            elif query.status == "sold":
+                candidates = [
+                    listing
+                    for listing in candidates
+                    if listing.status is BookStatus.SOLD
+                ]
+            if query.condition:
+                condition = query.condition.casefold()
+                candidates = [
+                    listing
+                    for listing in candidates
+                    if listing.condition.casefold() == condition
+                ]
+            if query.minimum_price is not None:
+                candidates = [
+                    listing
+                    for listing in candidates
+                    if listing.asking_price >= query.minimum_price
+                ]
+            if query.maximum_price is not None:
+                candidates = [
+                    listing
+                    for listing in candidates
+                    if listing.asking_price <= query.maximum_price
+                ]
+
+            if query.sort == "price_low":
+                candidates.sort(
+                    key=lambda listing: (
+                        listing.asking_price,
+                        listing.listing_id,
+                    )
+                )
+            elif query.sort == "price_high":
+                candidates.sort(
+                    key=lambda listing: (
+                        listing.asking_price,
+                        listing.listing_id,
+                    ),
+                    reverse=True,
+                )
+            elif query.sort == "title":
+                candidates.sort(
+                    key=lambda listing: (
+                        listing.title.casefold(),
+                        listing.listing_id,
+                    )
+                )
+            else:
+                candidates.sort(
+                    key=lambda listing: (
+                        listing.created_at,
+                        listing.listing_id,
+                    ),
+                    reverse=True,
+                )
+
+            total_count = len(candidates)
+            page = max(1, query.page)
+            page_count = max(1, (total_count + query.page_size - 1) // query.page_size)
+            page = min(page, page_count)
+            start = (page - 1) * query.page_size
+            listings = tuple(candidates[start:start + query.page_size])
+            return ListingPage(listings, total_count, page, query.page_size)

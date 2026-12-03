@@ -39,4 +39,31 @@ CREATE TABLE IF NOT EXISTS offers (
 CREATE INDEX IF NOT EXISTS offers_listing_id_idx
 ON offers (listing_id);
 
+CREATE INDEX IF NOT EXISTS listings_status_idx
+ON book_listings (status);
+
+CREATE INDEX IF NOT EXISTS listings_visibility_idx
+ON book_listings (is_listed);
+
+CREATE INDEX IF NOT EXISTS listings_seller_idx
+ON book_listings (seller_id);
+
+CREATE INDEX IF NOT EXISTS listings_created_at_idx
+ON book_listings (created_at);
+
+CREATE INDEX IF NOT EXISTS listings_sold_at_idx
+ON book_listings (sold_at);
+
+CREATE INDEX IF NOT EXISTS listings_title_idx
+ON book_listings (title);
+
+CREATE INDEX IF NOT EXISTS listings_author_idx
+ON book_listings (author);
+
+CREATE INDEX IF NOT EXISTS listings_condition_idx
+ON book_listings (condition);
+
+CREATE INDEX IF NOT EXISTS listings_price_idx
+ON book_listings (asking_price);
+
 COMMIT;

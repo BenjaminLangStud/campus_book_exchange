@@ -14,6 +14,8 @@ Open **Browse books** or visit `/books`. Listings show the title, author, condit
 
 Only listed books appear to other students. If you own an unlisted book, it remains visible on your own browse page with an **Unlisted** label. Prices are entered as positive numeric amounts and shown in euros (€).
 
+Use the browse controls to search titles and authors, filter by status or condition, set minimum and maximum prices, and change sorting. Results are displayed in pages of 20 listings. Use **Reset** to clear all browse filters.
+
 ## List a book
 
 1. Log in to the account that will own the listing.

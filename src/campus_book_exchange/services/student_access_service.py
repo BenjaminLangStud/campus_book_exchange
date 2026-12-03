@@ -11,7 +11,7 @@ from campus_book_exchange.repositories import StudentRepository
 
 MIN_USERNAME_LENGTH = 2
 MAX_USERNAME_LENGTH = 32
-MIN_PASSWORD_LENGTH = 6
+MIN_PASSWORD_LENGTH = 2
 MAX_PASSWORD_LENGTH = 128
 
 

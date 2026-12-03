@@ -9,6 +9,7 @@ import pytest
 
 from campus_book_exchange.models import BookListing, BookStatus, Offer, Student
 from campus_book_exchange.repositories import (
+    ListingQuery,
     OfferCreationStatus,
     SQLiteBookListingRepository,
     SQLiteDatabase,
@@ -82,6 +83,55 @@ def test_repositories_round_trip_domain_values(tmp_path: Path) -> None:
     restored_proposed_price = restored_offer.proposed_price
     assert restored_proposed_price is not None
     assert str(restored_proposed_price) == "20.050"
+
+
+def test_sqlite_listing_query_filters_sorting_and_owner_visibility(
+    tmp_path: Path,
+) -> None:
+    _, student_repository, listing_repository, _ = _create_repositories(tmp_path)
+    seller = Student("seller-1", "Seller", "seller-hash")
+    buyer = Student("buyer-1", "Buyer", "buyer-hash")
+    student_repository.add(seller)
+    student_repository.add(buyer)
+    algorithms = BookListing(
+        "listing-1",
+        "Algorithms",
+        "Ada Author",
+        "Good",
+        Decimal("25"),
+        seller.student_id,
+        datetime(2026, 12, 2, tzinfo=timezone.utc),
+    )
+    hidden = BookListing(
+        "listing-2",
+        "Hidden book",
+        "Hidden Author",
+        "Fair",
+        Decimal("15"),
+        seller.student_id,
+        datetime(2026, 12, 3, tzinfo=timezone.utc),
+        is_listed=False,
+    )
+    listing_repository.add(algorithms)
+    listing_repository.add(hidden)
+
+    public_page = listing_repository.query_listings(
+        ListingQuery(viewer_id=buyer.student_id, search="ada")
+    )
+    assert public_page.total_count == 1
+    assert public_page.listings == (algorithms,)
+
+    owner_page = listing_repository.query_listings(
+        ListingQuery(viewer_id=seller.student_id, search="hidden")
+    )
+    assert owner_page.total_count == 1
+    assert owner_page.listings == (hidden,)
+
+    sorted_page = listing_repository.query_listings(
+        ListingQuery(viewer_id=None, sort="price_low")
+    )
+    assert sorted_page.total_count == 1
+    assert sorted_page.listings == (algorithms,)
 
 
 def test_student_usernames_remain_case_insensitively_unique(

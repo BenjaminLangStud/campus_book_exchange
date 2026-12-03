@@ -20,6 +20,46 @@
     {% endif %}
   </section>
 
+  <form class="browse-filters" action="{{ url_for('web.list_books') }}" method="get">
+    <label>
+      Search
+      <input type="search" name="q" maxlength="160" value="{{ search }}" placeholder="Title or author">
+    </label>
+    <label>
+      Status
+      <select name="status">
+        <option value="all" {% if status == 'all' %}selected{% endif %}>All</option>
+        <option value="available" {% if status == 'available' %}selected{% endif %}>Available</option>
+        <option value="sold" {% if status == 'sold' %}selected{% endif %}>Sold</option>
+      </select>
+    </label>
+    <label>
+      Condition
+      <input type="text" name="condition" maxlength="80" value="{{ condition }}">
+    </label>
+    <label>
+      Min. price (€)
+      <input type="number" name="min_price" min="0.01" max="999999.99" step="0.01" value="{{ minimum_price }}">
+    </label>
+    <label>
+      Max. price (€)
+      <input type="number" name="max_price" min="0.01" max="999999.99" step="0.01" value="{{ maximum_price }}">
+    </label>
+    <label>
+      Sort
+      <select name="sort">
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest</option>
+        <option value="price_low" {% if sort == 'price_low' %}selected{% endif %}>Price: low to high</option>
+        <option value="price_high" {% if sort == 'price_high' %}selected{% endif %}>Price: high to low</option>
+        <option value="title" {% if sort == 'title' %}selected{% endif %}>Title</option>
+      </select>
+    </label>
+    <button class="button" type="submit">Apply filters</button>
+    {% if search or status != 'all' or condition or minimum_price or maximum_price or sort != 'newest' %}
+      <a class="button button-secondary" href="{{ url_for('web.list_books') }}">Reset</a>
+    {% endif %}
+  </form>
+
   {% if listings %}
     <section class="book-grid" aria-label="Book listings">
       {% for listing in listings %}
@@ -109,13 +149,25 @@
     </section>
   {% else %}
     <section class="empty-state">
-      <h2>No books listed yet</h2>
-      <p>When students add books for sale, they will appear here.</p>
+      <h2>{% if search or status != 'all' or condition or minimum_price or maximum_price %}No matching books{% else %}No books listed yet{% endif %}</h2>
+      <p>{% if search or status != 'all' or condition or minimum_price or maximum_price %}Try changing or resetting the filters.{% else %}When students add books for sale, they will appear here.{% endif %}</p>
       {% if current_student %}
         <a class="button" href="{{ url_for('web.new_book') }}">List the first book</a>
       {% else %}
         <a class="button" href="{{ url_for('web.register') }}">Create a student account</a>
       {% endif %}
     </section>
+  {% endif %}
+
+  {% if listing_page.page_count > 1 %}
+    <nav class="pagination" aria-label="Listing pages">
+      {% if listing_page.page > 1 %}
+        <a class="button button-secondary" href="{{ url_for('web.list_books', q=search, status=status, condition=condition, min_price=minimum_price, max_price=maximum_price, sort=sort, page=listing_page.page - 1) }}">Previous</a>
+      {% endif %}
+      <span>Page {{ listing_page.page }} of {{ listing_page.page_count }}</span>
+      {% if listing_page.page < listing_page.page_count %}
+        <a class="button button-secondary" href="{{ url_for('web.list_books', q=search, status=status, condition=condition, min_price=minimum_price, max_price=maximum_price, sort=sort, page=listing_page.page + 1) }}">Next</a>
+      {% endif %}
+    </nav>
   {% endif %}
 {% endblock %}

@@ -428,32 +428,32 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
 
 **Goal:** Make the growing marketplace easy to browse without loading every listing into template code.
 
-- [ ] **31.1. Define browse query behavior**
+- [x] **31.1. Define browse query behavior**
   - Search case-insensitively across title and author.
   - Filter available, sold, or all state as a clear public-browse option.
   - Filter by condition and optionally an exact or range-based price.
   - Keep unlisted books visible only to their owners.
   - Preserve sold-listing expiry behavior and remove expired records during request cleanup.
 
-- [ ] **31.2. Add repository query support**
+- [x] **31.2. Add repository query support**
   - Extend `BookListingRepository` with a paginated and filtered query method.
   - Add database indexes for title, author, status, is_listed, seller_id, created_at, and sold_at where useful.
   - Return a typed page containing listing rows and total count.
   - Keep in-memory repository behavior and result ordering equivalent for test consistency.
 
-- [ ] **31.3. Add sorting and pagination**
+- [x] **31.3. Add sorting and pagination**
   - Support sorting by newest, lowest price, highest price, and title.
   - Use a bounded page size, for example 20 listings per page.
   - Use stable ordering and include listing ID as a tie-breaker.
   - Add previous, next, and page-number navigation only when appropriate.
 
-- [ ] **31.4. Build the browse interface**
+- [x] **31.4. Build the browse interface**
   - Add a compact search field and filter/sort form above the listing grid.
   - Preserve active query parameters and current page across form submission and pagination.
   - Reuse flash and validation patterns for invalid filter values.
   - Avoid filtering with unbounded free-form SQL or interpolated query fragments.
 
-- [ ] **31.5. Define empty states**
+- [x] **31.5. Define empty states**
   - Distinguish no listings in the database from no listings matching current filters.
   - Provide a clear reset-filters action.
   - Keep seller-owned unlisted listings available in their own browse view.

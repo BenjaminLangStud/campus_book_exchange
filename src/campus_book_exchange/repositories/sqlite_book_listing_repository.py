@@ -8,7 +8,7 @@ from campus_book_exchange.models import BookListing, BookStatus
 
 from .sqlite_database import SQLiteDatabase
 from .sqlite_utils import deserialize_datetime, serialize_datetime
-from .contracts import ListingTransitionStatus
+from .contracts import ListingPage, ListingQuery, ListingTransitionStatus
 
 
 class SQLiteBookListingRepository:
@@ -225,6 +225,75 @@ class SQLiteBookListingRepository:
                     ((listing_id,) for listing_id in expired_ids),
                 )
         return expired_ids
+
+    def query_listings(self, query: ListingQuery) -> ListingPage:
+        """Filter, sort, and paginate listings in SQLite."""
+        conditions = [
+            "(is_listed = 1"
+            + (
+                " OR seller_id = ?"
+                if query.viewer_id is not None
+                else ")"
+            )
+        ]
+        parameters: list[object] = []
+        if query.viewer_id is not None:
+            conditions[-1] += ")"
+            parameters.append(query.viewer_id)
+        if query.search.strip():
+            conditions.append(
+                "(LOWER(title) LIKE ? OR LOWER(author) LIKE ?)"
+            )
+            search = f"%{query.search.strip().lower()}%"
+            parameters.extend((search, search))
+        if query.status == "available":
+            conditions.append("status = ?")
+            parameters.append("available")
+        elif query.status == "sold":
+            conditions.append("status = ?")
+            parameters.append("sold")
+        if query.condition.strip():
+            conditions.append("LOWER(condition) = LOWER(?)")
+            parameters.append(query.condition.strip())
+        if query.minimum_price is not None:
+            conditions.append("CAST(asking_price AS REAL) >= ?")
+            parameters.append(float(query.minimum_price))
+        if query.maximum_price is not None:
+            conditions.append("CAST(asking_price AS REAL) <= ?")
+            parameters.append(float(query.maximum_price))
+
+        where_clause = " AND ".join(conditions)
+        with self._database.connection() as connection:
+            count_row = connection.execute(
+                f"SELECT COUNT(*) AS total_count FROM book_listings WHERE {where_clause}",
+                parameters,
+            ).fetchone()
+            total_count = int(count_row["total_count"])
+
+            order_by = "created_at DESC, listing_id ASC"
+            if query.sort == "price_low":
+                order_by = "CAST(asking_price AS REAL) ASC, listing_id ASC"
+            elif query.sort == "price_high":
+                order_by = "CAST(asking_price AS REAL) DESC, listing_id ASC"
+            elif query.sort == "title":
+                order_by = "LOWER(title) ASC, listing_id ASC"
+
+            page = max(1, query.page)
+            page_count = max(1, (total_count + query.page_size - 1) // query.page_size)
+            page = min(page, page_count)
+            offset = (page - 1) * query.page_size
+            rows = connection.execute(
+                f"""
+                SELECT *
+                FROM book_listings
+                WHERE {where_clause}
+                ORDER BY {order_by}
+                LIMIT ? OFFSET ?
+                """,
+                [*parameters, query.page_size, offset],
+            ).fetchall()
+        listings = tuple(self._listing_from_row(row) for row in rows)
+        return ListingPage(listings, total_count, page, query.page_size)
 
     @staticmethod
     def _listing_from_row(row: sqlite3.Row) -> BookListing:
