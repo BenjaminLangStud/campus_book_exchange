@@ -9,6 +9,18 @@ from flask.testing import FlaskClient
 from campus_book_exchange.app import create_app
 from campus_book_exchange.models import BookStatus, Offer
 from campus_book_exchange.services import ApplicationServices
+from campus_book_exchange.services.listing_service import (
+    MAX_AUTHOR_LENGTH,
+    MAX_CONDITION_LENGTH,
+    MAX_TITLE_LENGTH,
+)
+from campus_book_exchange.services.offer_service import MAX_MESSAGE_LENGTH
+from campus_book_exchange.services.student_access_service import (
+    MAX_PASSWORD_LENGTH,
+    MAX_USERNAME_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    MIN_USERNAME_LENGTH,
+)
 
 from tests.helpers import MutableClock
 
@@ -78,6 +90,44 @@ def test_registration_accepts_two_letter_username(
         data={"username": "ab", "password": "secret"},
     )
     assert login.status_code == 302
+
+
+def test_forms_render_backend_text_length_constraints(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    login_page = client.get("/login")
+    assert f'minlength="{MIN_USERNAME_LENGTH}"'.encode() in login_page.data
+    assert f'maxlength="{MAX_USERNAME_LENGTH}"'.encode() in login_page.data
+    assert f'minlength="{MIN_PASSWORD_LENGTH}"'.encode() in login_page.data
+    assert f'maxlength="{MAX_PASSWORD_LENGTH}"'.encode() in login_page.data
+
+    registration_page = client.get("/register")
+    assert f'minlength="{MIN_USERNAME_LENGTH}"'.encode() in registration_page.data
+    assert f'maxlength="{MAX_USERNAME_LENGTH}"'.encode() in registration_page.data
+    assert f'minlength="{MIN_PASSWORD_LENGTH}"'.encode() in registration_page.data
+    assert f'maxlength="{MAX_PASSWORD_LENGTH}"'.encode() in registration_page.data
+
+    _register_and_login(client, "seller")
+    new_book_page = client.get("/books/new")
+    assert f'maxlength="{MAX_TITLE_LENGTH}"'.encode() in new_book_page.data
+    assert f'maxlength="{MAX_AUTHOR_LENGTH}"'.encode() in new_book_page.data
+    assert f'maxlength="{MAX_CONDITION_LENGTH}"'.encode() in new_book_page.data
+    client.post(
+        "/books/new",
+        data={
+            "title": "Constraint test book",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "10",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+
+    client.post("/logout")
+    _register_and_login(client, "buyer")
+    offer_page = client.get(f"/books/{listing.listing_id}/offer")
+    assert f'maxlength="{MAX_MESSAGE_LENGTH}"'.encode() in offer_page.data
 
 
 def test_signed_out_navigation_prioritizes_registration_and_forms_autofocus(

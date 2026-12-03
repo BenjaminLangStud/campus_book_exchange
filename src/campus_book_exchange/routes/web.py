@@ -30,6 +30,18 @@ from campus_book_exchange.services import (
     OfferSelfSubmissionError,
     StudentAlreadyExistsError,
 )
+from campus_book_exchange.services.listing_service import (
+    MAX_AUTHOR_LENGTH,
+    MAX_CONDITION_LENGTH,
+    MAX_TITLE_LENGTH,
+)
+from campus_book_exchange.services.offer_service import MAX_MESSAGE_LENGTH
+from campus_book_exchange.services.student_access_service import (
+    MAX_PASSWORD_LENGTH,
+    MAX_USERNAME_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    MIN_USERNAME_LENGTH,
+)
 
 web = Blueprint("web", __name__)
 RouteResponse = Response | str | tuple[str, int]
@@ -80,6 +92,14 @@ def inject_current_student() -> dict[str, Student | int | None]:
     return {
         "current_student": student,
         "unread_offer_count": unread_offer_count,
+        "username_min_length": MIN_USERNAME_LENGTH,
+        "username_max_length": MAX_USERNAME_LENGTH,
+        "password_min_length": MIN_PASSWORD_LENGTH,
+        "password_max_length": MAX_PASSWORD_LENGTH,
+        "title_max_length": MAX_TITLE_LENGTH,
+        "author_max_length": MAX_AUTHOR_LENGTH,
+        "condition_max_length": MAX_CONDITION_LENGTH,
+        "message_max_length": MAX_MESSAGE_LENGTH,
     }
 
 

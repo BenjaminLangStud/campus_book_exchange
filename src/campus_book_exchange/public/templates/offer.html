@@ -16,7 +16,7 @@
     <form action="{{ url_for('web.make_offer', listing_id=listing.listing_id) }}" method="post">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <label for="message_text">Message</label>
-      <textarea id="message_text" name="message_text" rows="4" maxlength="2000" autofocus required>{{ request.form.get("message_text", "") }}</textarea>
+      <textarea id="message_text" name="message_text" rows="4" maxlength="{{ message_max_length }}" autofocus required>{{ request.form.get("message_text", "") }}</textarea>
 
       <label for="proposed_price">Proposed price (€, optional)</label>
       <input id="proposed_price" name="proposed_price" type="number" min="0.01" max="999999.99" step="0.01" value="{{ request.form.get('proposed_price', '') }}">

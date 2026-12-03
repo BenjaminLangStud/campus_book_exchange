@@ -15,7 +15,7 @@
         type="text"
         autocomplete="off"
         autofocus
-        maxlength="160"
+        maxlength="{{ title_max_length }}"
         value="{{ request.form.get('title', '') }}"
         required
       >
@@ -26,7 +26,7 @@
         name="author"
         type="text"
         autocomplete="off"
-        maxlength="120"
+        maxlength="{{ author_max_length }}"
         value="{{ request.form.get('author', '') }}"
         required
       >
@@ -37,7 +37,7 @@
         name="condition"
         type="text"
         autocomplete="off"
-        maxlength="80"
+        maxlength="{{ condition_max_length }}"
         value="{{ request.form.get('condition', '') }}"
         placeholder="For example: Good"
         required

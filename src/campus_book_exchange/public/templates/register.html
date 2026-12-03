@@ -17,13 +17,13 @@
         autocomplete="username"
         autocapitalize="none"
         autofocus
-        minlength="2"
-        maxlength="32"
+        minlength="{{ username_min_length }}"
+        maxlength="{{ username_max_length }}"
         required
       >
 
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ password_min_length }}" maxlength="{{ password_max_length }}" required>
 
       <button class="button" type="submit">Create account</button>
     </form>
