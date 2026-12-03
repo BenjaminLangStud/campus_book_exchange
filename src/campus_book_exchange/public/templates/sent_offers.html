@@ -20,7 +20,7 @@
             About <strong>{{ listing.title if listing else "a book listing" }}</strong>
           </p>
           {% if offer.proposed_price is not none %}
-            <p class="offer-price">Proposed price: €{{ "%.2f"|format(offer.proposed_price) }}</p>
+            <p class="offer-price">Proposed price: {{ "%.2f"|format(offer.proposed_price) }} €</p>
           {% endif %}
           <p class="offer-status">Status: <strong>{{ offer.status.value|title }}</strong></p>
           <time datetime="{{ offer.created_at.isoformat() }}">{{ offer.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</time>

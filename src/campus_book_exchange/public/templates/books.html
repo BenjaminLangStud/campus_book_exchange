@@ -91,7 +91,7 @@
             </div>
             <div>
               <dt>Asking price</dt>
-              <dd>€{{ "%.2f"|format(listing.asking_price) }}</dd>
+              <dd>{{ "%.2f"|format(listing.asking_price) }} €</dd>
             </div>
           </dl>
           {% if current_student and current_student.student_id == listing.seller_id %}

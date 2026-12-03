@@ -280,7 +280,7 @@ def test_listing_creation_requires_login_and_displays_book_details(
         b"Operating Systems",
         b"A. Writer",
         b"Good",
-        "€31.25".encode(),
+        "31.25 €".encode(),
     ):
         assert book_detail in page.data
     assert b"<title>Book listings | Campus Book Exchange</title>" in page.data
@@ -466,7 +466,7 @@ def test_offer_submission_requires_login_and_inbox_is_seller_only(
     assert b"Would you accept my offer?" in inbox.data
     assert b"buyer" in inbox.data
     assert b"25.50" in inbox.data
-    assert "€25.50".encode() in inbox.data
+    assert "25.50 €".encode() in inbox.data
     assert b"Offerable book" in inbox.data
     assert b"unread offers" not in inbox.data
     assert b"1 new offer" not in client.get("/books").data
