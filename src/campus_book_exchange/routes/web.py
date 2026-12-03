@@ -16,6 +16,7 @@ from flask import (
 )
 
 from campus_book_exchange.models import Student
+from campus_book_exchange.csrf import rotate_csrf_token
 from campus_book_exchange.services import (
     ApplicationServices,
     InvalidOfferError,
@@ -135,6 +136,7 @@ def login() -> RouteResponse:
 def logout() -> Response:
     """End the current student session."""
     _services().student_access_service.logout(session)
+    rotate_csrf_token(session)
     flash("You are now logged out.", "success")
     return redirect(url_for("web.list_books"))
 

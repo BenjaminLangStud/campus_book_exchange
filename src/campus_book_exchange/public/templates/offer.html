@@ -14,6 +14,7 @@
 
   <section class="form-panel">
     <form action="{{ url_for('web.make_offer', listing_id=listing.listing_id) }}" method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <label for="message_text">Message</label>
       <textarea id="message_text" name="message_text" rows="4" autofocus required>{{ request.form.get("message_text", "") }}</textarea>
 

@@ -7,6 +7,7 @@
     <p class="eyebrow">Join your campus marketplace</p>
     <h1>Create a student account</h1>
     <form method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <label for="username">Username</label>
       <input
         id="username"

@@ -62,6 +62,7 @@
                   method="post"
                   data-confirm-sold
                 >
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                   <button class="button button-secondary" type="submit">Mark as sold</button>
                 </form>
               {% endif %}
@@ -70,6 +71,7 @@
                 method="post"
                 {% if listing.is_listed %}data-confirm-unlist{% endif %}
               >
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 {% if listing.is_listed %}
                   <input type="hidden" name="is_listed" value="false">
                   <button class="button button-tertiary" type="submit">Unlist book</button>

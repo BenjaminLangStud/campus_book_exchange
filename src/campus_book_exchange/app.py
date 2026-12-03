@@ -6,11 +6,12 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask
+from flask import Flask, request
 
 from campus_book_exchange.repositories import SQLiteDatabase
 from campus_book_exchange.routes import web
 from campus_book_exchange.services import create_services
+from campus_book_exchange.csrf import ensure_csrf_token, validate_csrf_request
 
 
 def create_app(
@@ -31,6 +32,12 @@ def create_app(
         app.config.update(config)
     if not app.config["SECRET_KEY"]:
         raise ValueError("Flask SECRET_KEY must be configured and non-empty.")
+    if config is None or "SESSION_COOKIE_HTTPONLY" not in config:
+        app.config["SESSION_COOKIE_HTTPONLY"] = True
+    if config is None or "SESSION_COOKIE_SAMESITE" not in config:
+        app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    if config is None or "SESSION_COOKIE_SECURE" not in config:
+        app.config["SESSION_COOKIE_SECURE"] = False
     app.config.setdefault(
         "DATABASE_PATH",
         str(Path(app.instance_path) / "campus_book_exchange.sqlite3"),
@@ -42,6 +49,14 @@ def create_app(
     database.initialize()
     services = create_services(clock=clock, database=database)
     app.extensions["campus_book_exchange"] = services
+
+    @app.context_processor
+    def inject_csrf_token() -> dict[str, str]:
+        return {"csrf_token": ensure_csrf_token()}
+
+    @app.before_request
+    def validate_csrf() -> object | None:
+        return validate_csrf_request(request)
 
     @app.before_request
     def remove_expired_sold_listings() -> None:

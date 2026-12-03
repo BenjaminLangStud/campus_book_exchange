@@ -276,27 +276,27 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
 
 **Goal:** Make every state-changing browser action resistant to cross-site request forgery and ensure sessions use safe defaults.
 
-- [ ] **27.1. Install and configure CSRF protection**
+- [x] **27.1. Install and configure CSRF protection**
   - Add a CSRF dependency or use a small repository-owned implementation consistent with Flask.
   - Generate a per-session CSRF token and expose it to templates.
   - Add the hidden CSRF field to every POST form, including logout, registration, login, listing creation, offer submission, marking sold, and visibility changes.
   - Reject missing or invalid tokens before route-side mutations occur.
   - Exempt no application POST route unless a separately tested JSON/API design explicitly requires it.
 
-- [ ] **27.2. Add secure session and cookie settings**
+- [x] **27.2. Add secure session and cookie settings**
   - Keep a stable Flask secret key requirement for deployed and multi-process use.
   - Configure `SESSION_COOKIE_HTTPONLY = True` and `SESSION_COOKIE_SAMESITE = "Lax"`.
   - Configure `SESSION_COOKIE_SECURE = True` for HTTPS deployments.
   - Keep a clear local-development HTTP exception documented separately from production defaults.
   - Add a short session lifetime or refresh policy if deployment behavior requires one.
 
-- [ ] **27.3. Protect and test state-changing routes**
+- [x] **27.3. Protect and test state-changing routes**
   - Reject cross-site POST requests and verify that valid CSRF tokens are accepted.
   - Verify logout, sold, visibility, listing creation, registration, login, and offer routes all contain and validate CSRF tokens.
   - Preserve safe redirect handling and ensure CSRF failures do not sign the student out or mutate data.
   - Continue to enforce ownership and offer eligibility independently of CSRF checks.
 
-- [ ] **27.4. Document deployment behavior**
+- [x] **27.4. Document deployment behavior**
   - Update the README and development guide with the secure cookie requirements for HTTPS.
   - Explain that a stable `CAMPUS_BOOK_EXCHANGE_SECRET_KEY` is required across application restarts and processes.
   - Document local-development behavior for `SESSION_COOKIE_SECURE`.

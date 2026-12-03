@@ -1,9 +1,12 @@
 """Integration tests for account and book-listing routes."""
 
 from datetime import timedelta
+from pathlib import Path
 
+from flask import Flask
 from flask.testing import FlaskClient
 
+from campus_book_exchange.app import create_app
 from campus_book_exchange.models import BookStatus, Offer
 from campus_book_exchange.services import ApplicationServices
 
@@ -478,3 +481,119 @@ def test_templates_and_static_assets_are_served(client: FlaskClient) -> None:
     assert client.get("/").status_code == 302
     assert client.get("/static/styles.css").status_code == 200
     assert client.get("/static/app.js").status_code == 200
+
+
+def test_state_changing_post_requires_a_valid_csrf_token(
+    client: FlaskClient,
+) -> None:
+    missing_token = client.open(
+        "/register",
+        method="POST",
+        data={"username": "csrf-user", "password": "secure-password"},
+    )
+    assert missing_token.status_code == 400
+    assert b"session token is missing or invalid" in missing_token.data
+
+    with client.session_transaction() as browser_session:
+        browser_session["_csrf_token"] = "valid-session-token"
+    invalid_token = client.open(
+        "/register",
+        method="POST",
+        data={
+            "username": "csrf-user",
+            "password": "secure-password",
+            "_csrf_token": "wrong-session-token",
+        },
+    )
+    assert invalid_token.status_code == 400
+
+    valid_registration = client.open(
+        "/register",
+        method="POST",
+        data={
+            "username": "csrf-user",
+            "password": "secure-password",
+            "_csrf_token": "valid-session-token",
+        },
+    )
+    assert valid_registration.status_code == 302
+
+
+def test_csrf_token_is_scoped_to_the_browser_session(
+    app: Flask,
+) -> None:
+    first_client = app.test_client()
+    second_client = app.test_client()
+
+    first_client.get("/register")
+    second_client.get("/register")
+    with first_client.session_transaction() as first_session:
+        first_token = first_session["_csrf_token"]
+    with second_client.session_transaction() as second_session:
+        second_token = second_session["_csrf_token"]
+
+    assert first_token != second_token
+    cross_session_post = first_client.open(
+        "/register",
+        method="POST",
+        data={
+            "username": "cross-session",
+            "password": "secure-password",
+            "_csrf_token": second_token,
+        },
+    )
+    assert cross_session_post.status_code == 400
+
+
+def test_all_post_forms_render_a_csrf_field(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    assert b'name="_csrf_token"' in client.get("/register").data
+    assert b'name="_csrf_token"' in client.get("/login").data
+
+    _register_and_login(client, "seller")
+    assert b'name="_csrf_token"' in client.get("/books/new").data
+    client.post(
+        "/books/new",
+        data={
+            "title": "CSRF listing",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "20",
+        },
+    )
+    listing = services.listing_service.list_listings(viewer_id=None)[0]
+    assert b'name="_csrf_token"' in client.get("/books").data
+
+    client.post("/logout")
+    _register_and_login(client, "buyer")
+    assert b'name="_csrf_token"' in client.get(
+        f"/books/{listing.listing_id}/offer"
+    ).data
+
+
+def test_session_cookie_security_defaults_and_https_override(
+    app: Flask,
+    tmp_path: Path,
+) -> None:
+    assert app.config["SESSION_COOKIE_HTTPONLY"] is True
+    assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
+    assert app.config["SESSION_COOKIE_SECURE"] is False
+
+    secure_app = create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "test-secure-cookie-key",
+            "DATABASE_PATH": tmp_path / "secure.sqlite3",
+            "SESSION_COOKIE_SECURE": True,
+        }
+    )
+    secure_client = secure_app.test_client()
+    with secure_client.session_transaction() as browser_session:
+        browser_session["student_id"] = "test-student"
+    response = secure_client.get("/books")
+    set_cookie = response.headers.get("Set-Cookie", "")
+    assert "HttpOnly" in set_cookie
+    assert "SameSite=Lax" in set_cookie
+    assert "Secure" in set_cookie

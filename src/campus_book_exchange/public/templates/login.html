@@ -7,6 +7,7 @@
     <p class="eyebrow">Welcome back</p>
     <h1>Log in</h1>
     <form method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <label for="username">Username</label>
       <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" autofocus required>
 
