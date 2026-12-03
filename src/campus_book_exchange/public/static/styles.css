@@ -157,6 +157,53 @@ nav a.nav-register:hover {
   background: var(--brand-dark);
 }
 
+.nav-account {
+  color: #fff !important;
+  background: var(--brand);
+  margin-left: 0.25rem;
+  padding-inline: 0.9rem !important;
+}
+
+.nav-account:hover,
+.nav-account[aria-current="page"] {
+  color: #fff !important;
+  background: var(--brand-dark);
+}
+
+.offer-tabs,
+.account-tabs {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  padding: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+
+.offer-tab,
+.account-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  flex: 1 1 0;
+  gap: var(--space-2);
+  padding: 0.55rem 0.85rem;
+  color: var(--ink);
+  border-radius: 0.5rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.offer-tab:hover,
+.account-tab:hover,
+.offer-tab.active,
+.account-tab.active {
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+}
+
 .offers-nav-link {
   gap: 0.4rem;
 }
@@ -712,6 +759,11 @@ h2 {
 }
 
 @media (max-width: 430px) {
+  .offer-tabs,
+  .account-tabs {
+    width: 100%;
+  }
+
   .browse-filters {
     grid-template-columns: minmax(0, 1fr);
   }

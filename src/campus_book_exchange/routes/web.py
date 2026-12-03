@@ -114,6 +114,21 @@ def index() -> Response:
     return redirect(url_for("web.list_books"))
 
 
+@web.get("/account")
+def account() -> RouteResponse:
+    """Show the login and registration tabs in one account page."""
+    if _current_student() is not None:
+        return redirect(url_for("web.list_books"))
+    tab = request.args.get("tab", "login")
+    if tab not in {"login", "register"}:
+        tab = "login"
+    return render_template(
+        "account.html",
+        account_tab=tab,
+        redirect_target=_safe_redirect_target(request.args.get("next")),
+    )
+
+
 @web.route("/register", methods=["GET", "POST"])
 def register() -> RouteResponse:
     """Register a student account."""
@@ -125,12 +140,29 @@ def register() -> RouteResponse:
             )
         except (InvalidStudentError, StudentAlreadyExistsError) as error:
             flash(str(error), "error")
-            return render_template("register.html"), 400
+            return render_template(
+                "account.html",
+                account_tab="register",
+                redirect_target=_safe_redirect_target(
+                    request.args.get("next")
+                ),
+            ), 400
 
         flash("Account created. Log in to continue.", "success")
-        return redirect(url_for("web.login"))
+        next_target = _safe_redirect_target(request.args.get("next"))
+        if next_target:
+            return redirect(
+                url_for("web.account", tab="login", next=next_target)
+            )
+        return redirect(url_for("web.account", tab="login"))
 
-    return render_template("register.html")
+    return redirect(
+        url_for(
+            "web.account",
+            tab="register",
+            next=request.args.get("next"),
+        )
+    )
 
 
 @web.route("/login", methods=["GET", "POST"])
@@ -147,14 +179,24 @@ def login() -> RouteResponse:
             )
         except InvalidCredentialsError as error:
             flash(str(error), "error")
-            return render_template("login.html"), 401
+            return render_template(
+                "account.html",
+                account_tab="login",
+                redirect_target=redirect_target,
+            ), 401
 
         flash("You are now logged in.", "success")
         return redirect(redirect_target or url_for("web.list_books"))
 
     if _current_student() is not None:
         return redirect(redirect_target or url_for("web.list_books"))
-    return render_template("login.html")
+    return redirect(
+        url_for(
+            "web.account",
+            tab="login",
+            next=request.args.get("next"),
+        )
+    )
 
 
 @web.post("/logout")
@@ -425,23 +467,47 @@ def make_offer(listing_id: str) -> RouteResponse:
 
 @web.get("/offers")
 def received_offers() -> RouteResponse:
-    """Show offers sent to listings owned by the current student."""
+    """Show received and sent offers on one tab-style page."""
     student = _require_student()
     if student is None:
         return redirect(url_for("web.login"))
 
     services = _services()
-    offers = services.offer_service.list_received_offers(student.student_id)
-    services.offer_service.mark_received_as_read(student.student_id)
-    offers_with_senders = [
-        (
-            offer,
-            services.student_access_service.get_student_by_id(offer.sender_id),
-            services.listing_service.get_listing(offer.listing_id),
-        )
-        for offer in offers
-    ]
-    return render_template("offers.html", offers=offers_with_senders)
+    tab = request.args.get("tab", "received")
+    if tab not in {"received", "sent"}:
+        tab = "received"
+
+    received_offers_with_senders: list[
+        tuple[object, Student | None, object]
+    ] = []
+    sent_offers_with_listings: list[tuple[object, object]] = []
+
+    if tab == "received":
+        offers = services.offer_service.list_received_offers(student.student_id)
+        services.offer_service.mark_received_as_read(student.student_id)
+        received_offers_with_senders = [
+            (
+                offer,
+                services.student_access_service.get_student_by_id(offer.sender_id),
+                services.listing_service.get_listing(offer.listing_id),
+            )
+            for offer in offers
+        ]
+    else:
+        offers = services.offer_service.list_sent_offers(student.student_id)
+        sent_offers_with_listings = [
+            (
+                offer,
+                services.listing_service.get_listing(offer.listing_id),
+            )
+            for offer in offers
+        ]
+    return render_template(
+        "offers.html",
+        offers_tab=tab,
+        received_offers=received_offers_with_senders,
+        sent_offers=sent_offers_with_listings,
+    )
 
 
 @web.post("/offers/<offer_id>/accept")
@@ -461,7 +527,7 @@ def accept_offer(offer_id: str) -> RouteResponse:
     except OfferListingUnavailableError as error:
         return render_template("error.html", message=str(error)), 409
     flash("The offer was accepted and the book was marked sold.", "success")
-    return redirect(url_for("web.received_offers"))
+    return redirect(url_for("web.received_offers", tab="received"))
 
 
 @web.post("/offers/<offer_id>/decline")
@@ -479,26 +545,13 @@ def decline_offer(offer_id: str) -> RouteResponse:
     except OfferStatusTransitionError as error:
         return render_template("error.html", message=str(error)), 409
     flash("The offer was declined.", "success")
-    return redirect(url_for("web.received_offers"))
+    return redirect(url_for("web.received_offers", tab="received"))
 
 
 @web.get("/offers/sent")
 def sent_offers() -> RouteResponse:
-    """Show offers submitted by the authenticated student."""
-    student = _require_student()
-    if student is None:
-        return redirect(url_for("web.login"))
-
-    services = _services()
-    offers = services.offer_service.list_sent_offers(student.student_id)
-    offers_with_listings = [
-        (
-            offer,
-            services.listing_service.get_listing(offer.listing_id),
-        )
-        for offer in offers
-    ]
-    return render_template("sent_offers.html", offers=offers_with_listings)
+    """Compatibility redirect to the Sent tab."""
+    return redirect(url_for("web.received_offers", tab="sent"))
 
 
 @web.post("/offers/<offer_id>/withdraw")
@@ -519,7 +572,7 @@ def withdraw_offer(offer_id: str) -> RouteResponse:
     except OfferStatusTransitionError as error:
         return render_template("error.html", message=str(error)), 409
     flash("Your offer was withdrawn.", "success")
-    return redirect(url_for("web.sent_offers"))
+    return redirect(url_for("web.received_offers", tab="sent"))
 
 
 @web.post("/books/<listing_id>/visibility")

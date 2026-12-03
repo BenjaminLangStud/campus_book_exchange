@@ -55,7 +55,7 @@ def test_registration_login_and_logout_manage_session(
         data={"username": "student", "password": "secure-password"},
     )
     assert registration.status_code == 302
-    assert registration.headers["Location"].endswith("/login")
+    assert "tab=login" in registration.headers["Location"]
 
     invalid_login = client.post(
         "/login",
@@ -97,13 +97,13 @@ def test_forms_render_backend_text_length_constraints(
     client: FlaskClient,
     services: ApplicationServices,
 ) -> None:
-    login_page = client.get("/login")
+    login_page = client.get("/account", query_string={"tab": "login"})
     assert f'minlength="{MIN_USERNAME_LENGTH}"'.encode() in login_page.data
     assert f'maxlength="{MAX_USERNAME_LENGTH}"'.encode() in login_page.data
     assert f'minlength="{MIN_PASSWORD_LENGTH}"'.encode() in login_page.data
     assert f'maxlength="{MAX_PASSWORD_LENGTH}"'.encode() in login_page.data
 
-    registration_page = client.get("/register")
+    registration_page = client.get("/account", query_string={"tab": "register"})
     assert f'minlength="{MIN_USERNAME_LENGTH}"'.encode() in registration_page.data
     assert f'maxlength="{MAX_USERNAME_LENGTH}"'.encode() in registration_page.data
     assert f'minlength="{MIN_PASSWORD_LENGTH}"'.encode() in registration_page.data
@@ -131,17 +131,18 @@ def test_forms_render_backend_text_length_constraints(
     assert f'maxlength="{MAX_MESSAGE_LENGTH}"'.encode() in offer_page.data
 
 
-def test_signed_out_navigation_prioritizes_registration_and_forms_autofocus(
+def test_signed_out_navigation_prioritizes_account_and_forms_autofocus(
     client: FlaskClient,
     services: ApplicationServices,
 ) -> None:
-    login_page = client.get("/login")
-    assert b'class="nav-login"' in login_page.data
-    assert b'class="nav-register"' in login_page.data
-    assert b'id="username" name="username"' in login_page.data
+    login_page = client.get("/account", query_string={"tab": "login"})
+    assert b'class="nav-account"' in login_page.data
+    assert b"Log in" in login_page.data
+    assert b"Register" in login_page.data
+    assert b'id="login-username" name="username"' in login_page.data
     assert b'autofocus' in login_page.data
 
-    registration_page = client.get("/register")
+    registration_page = client.get("/account", query_string={"tab": "register"})
     assert b'autofocus' in registration_page.data
 
     _register_and_login(client, "seller")
@@ -194,6 +195,31 @@ def test_login_returns_to_safe_next_target_and_rejects_external_targets(
     )
     assert unsafe_login.status_code == 302
     assert unsafe_login.headers["Location"].endswith("/books")
+
+
+def test_account_and_offers_tabs_have_compatibility_routes(
+    client: FlaskClient,
+) -> None:
+    account_page = client.get("/account")
+    assert account_page.status_code == 200
+    assert b"role=\"tab\"" in account_page.data
+    assert b"aria-selected=\"true\"" in account_page.data
+    assert b'id="login-username"' in account_page.data
+
+    register_tab = client.get("/account", query_string={"tab": "register"})
+    assert register_tab.status_code == 200
+    assert b'id="register-username"' in register_tab.data
+
+    login_redirect = client.get("/login")
+    assert login_redirect.status_code == 302
+    assert login_redirect.headers["Location"].endswith("/account?tab=login")
+    register_redirect = client.get("/register")
+    assert register_redirect.status_code == 302
+    assert "tab=register" in register_redirect.headers["Location"]
+
+    sent_redirect = client.get("/offers/sent")
+    assert sent_redirect.status_code == 302
+    assert "tab=sent" in sent_redirect.headers["Location"]
 
 
 def test_listing_creation_requires_login_and_displays_book_details(
@@ -331,6 +357,48 @@ def test_unlisted_book_is_only_visible_in_its_sellers_browse_view(
         data={"username": "seller", "password": "secure-password"},
     )
     assert b"Unlisted title" in client.get("/books").data
+
+
+def test_offers_page_tabs_and_received_read_behavior(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Tabbed offer book",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "20",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+    client.post("/logout")
+    _register_and_login(client, "buyer")
+    buyer_id = _get_buyer_id(client, services)
+    services.offer_service.create_offer(
+        listing.listing_id,
+        buyer_id,
+        "Interested",
+    )
+    client.post("/logout")
+    _login(client, "seller")
+
+    received_page = client.get("/offers", query_string={"tab": "received"})
+    assert received_page.status_code == 200
+    assert b'aria-selected="true"' in received_page.data
+    assert b"Tabbed offer book" in received_page.data
+    assert b"Received" in received_page.data
+    assert b"Sent" in received_page.data
+    assert services.offer_service.unread_received_count("seller") == 0
+
+    sent_page = client.get("/offers", query_string={"tab": "sent"})
+    assert sent_page.status_code == 200
+    assert b"No sent offers yet" in sent_page.data
+
+    unknown_tab = client.get("/offers", query_string={"tab": "unknown"})
+    assert b"No received offers yet" not in unknown_tab.data
 
 
 def test_offer_submission_requires_login_and_inbox_is_seller_only(
@@ -709,7 +777,10 @@ def test_buyer_can_view_and_withdraw_sent_offer(
         "Interested",
     )
 
-    sent_page = client.get("/offers/sent")
+    sent_redirect = client.get("/offers/sent")
+    assert sent_redirect.status_code == 302
+    assert "tab=sent" in sent_redirect.headers["Location"]
+    sent_page = client.get(sent_redirect.headers["Location"])
     assert sent_page.status_code == 200
     assert b"Buyer inbox book" in sent_page.data
     assert b"Withdraw offer" in sent_page.data
@@ -809,8 +880,8 @@ def test_csrf_token_is_scoped_to_the_browser_session(
     first_client = app.test_client()
     second_client = app.test_client()
 
-    first_client.get("/register")
-    second_client.get("/register")
+    first_client.get("/account", query_string={"tab": "register"})
+    second_client.get("/account", query_string={"tab": "register"})
     with first_client.session_transaction() as first_session:
         first_token = first_session["_csrf_token"]
     with second_client.session_transaction() as second_session:
@@ -833,8 +904,8 @@ def test_all_post_forms_render_a_csrf_field(
     client: FlaskClient,
     services: ApplicationServices,
 ) -> None:
-    assert b'name="_csrf_token"' in client.get("/register").data
-    assert b'name="_csrf_token"' in client.get("/login").data
+    assert b'name="_csrf_token"' in client.get("/account", query_string={"tab": "register"}).data
+    assert b'name="_csrf_token"' in client.get("/account", query_string={"tab": "login"}).data
 
     _register_and_login(client, "seller")
     assert b'name="_csrf_token"' in client.get("/books/new").data

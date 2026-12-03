@@ -149,7 +149,7 @@
               <a class="button offer-button" href="{{ url_for('web.make_offer', listing_id=listing.listing_id) }}">Make an offer</a>
             {% else %}
               <p class="offer-login-prompt">
-                <a href="{{ url_for('web.login', next=url_for('web.make_offer', listing_id=listing.listing_id)) }}">Log in to make an offer</a>
+                <a href="{{ url_for('web.account', tab='login', next=url_for('web.make_offer', listing_id=listing.listing_id)) }}">Log in to make an offer</a>
               </p>
             {% endif %}
           {% endif %}

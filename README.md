@@ -35,7 +35,7 @@ Listing owners can edit title, author, condition, and asking price or permanentl
 
 The browse page supports title/author search, status and condition filters, price-range filters, sorting, and paginated results. Unlisted listings remain visible only to their owner.
 
-Signed-in students can manage received offers through **Offers** and track their own pending, accepted, declined, or withdrawn offers through **Sent offers**.
+Signed-in students use one **Offers** navigation link to switch between Received and Sent tabs. The account area combines Log in and Register tabs under one **Account** navigation link.
 
 Set `CAMPUS_BOOK_EXCHANGE_SECRET_KEY` to a secure secret so signed-in sessions remain valid across restarts. If it is unset, the app generates a key for the current process.
 

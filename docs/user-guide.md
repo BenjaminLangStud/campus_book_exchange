@@ -8,6 +8,8 @@
 
 Accounts are stored in the application's SQLite database and remain available after restarts. The app does not currently verify university affiliation or email addresses.
 
+Signed-out students use the **Account** navigation link. It provides Log in and Register tabs. `/login` and `/register` remain available as compatibility URLs.
+
 ## Browse listings
 
 Open **Browse books** or visit `/books`. Listings show the title, author, condition, and asking price. Available books and sold books still within their retention period appear together; sold books display a **Sold** label.
@@ -39,7 +41,7 @@ Offers are messages only. The app does not provide replies, email notifications,
 
 From **Offers**, sellers can accept or decline pending offers. Accepting an offer marks the listing sold; declining leaves the listing available. A second status change is not allowed for an already accepted or declined offer.
 
-Use **Sent offers** to view offers submitted by your account. Buyers can see only their own sent offers and can withdraw an offer while it is pending. Accepted, declined, and withdrawn offers retain their status for reference.
+Use the **Offers** navigation link to open the tabbed offer page. The **Received** tab shows offers for your listings, and the **Sent** tab shows offers submitted by your account. Buyers can see only their own sent offers and can withdraw an offer while it is pending. Accepted, declined, and withdrawn offers retain their status for reference. `/offers/sent` remains available as a compatibility redirect to the Sent tab.
 
 ## Unlist a book
 

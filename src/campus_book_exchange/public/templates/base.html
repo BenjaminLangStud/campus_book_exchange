@@ -15,21 +15,25 @@
         <a href="{{ url_for('web.list_books') }}" {% if request.endpoint == 'web.list_books' %}aria-current="page"{% endif %}>Browse books</a>
         {% if current_student %}
           <a href="{{ url_for('web.new_book') }}" {% if request.endpoint == 'web.new_book' %}aria-current="page"{% endif %}>List a book</a>
-          <a class="offers-nav-link" href="{{ url_for('web.received_offers') }}" {% if request.endpoint == 'web.received_offers' %}aria-current="page"{% endif %}>
+          <a class="offers-nav-link" href="{{ url_for('web.received_offers', tab='received') }}" {% if request.endpoint == 'web.received_offers' %}aria-current="page"{% endif %}>
             Offers
             {% if unread_offer_count %}
               <span class="offer-count" aria-label="{{ unread_offer_count }} unread {% if unread_offer_count == 1 %}offer{% else %}offers{% endif %}">{{ unread_offer_count }}</span>
             {% endif %}
           </a>
-          <a href="{{ url_for('web.sent_offers') }}" {% if request.endpoint == 'web.sent_offers' %}aria-current="page"{% endif %}>Sent offers</a>
           <span class="nav-user">{{ current_student.username }}</span>
           <form class="inline-form" action="{{ url_for('web.logout') }}" method="post">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <button class="nav-button" type="submit">Log out</button>
           </form>
         {% else %}
-          <a class="nav-login" href="{{ url_for('web.login') }}" {% if request.endpoint == 'web.login' %}aria-current="page"{% endif %}>Log in</a>
-          <a class="nav-register" href="{{ url_for('web.register') }}" {% if request.endpoint == 'web.register' %}aria-current="page"{% endif %}>Register</a>
+          <a
+            class="nav-account"
+            href="{{ url_for('web.account', tab='login') }}"
+            {% if request.endpoint in ['web.account', 'web.login', 'web.register'] %}aria-current="page"{% endif %}
+          >
+            Account
+          </a>
         {% endif %}
       </nav>
     </header>

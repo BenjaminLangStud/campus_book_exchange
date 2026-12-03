@@ -38,6 +38,10 @@ All POST requests require a per-session CSRF token. Templates obtain the token f
 
 The application sets session cookies to HTTP-only and `SameSite=Lax`. Secure cookies default to disabled so local HTTP development works. For HTTPS deployments, set `SESSION_COOKIE_SECURE=True` through the Flask configuration and serve the application only over HTTPS.
 
+The account UI is combined at `/account` with `tab=login` or `tab=register`. `/login` and `/register` remain compatibility redirects, and their direct POST routes still support account actions.
+
+The offer UI is combined at `/offers` with `tab=received` or `tab=sent`. `/offers/sent` remains a compatibility redirect to the Sent tab.
+
 Accounts, listings, and offers are stored in SQLite and shared across app instances using the same database file. Passwords are stored as hashes. The database starts empty; prior in-memory data is not transferred. For a simple backup, stop the app before copying the database file. The request hook removes expired sold listings and their offers before route handling, so cleanup does not happen while the app is idle.
 
 ## Source layout

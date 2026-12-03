@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Account | Campus Book Exchange{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">Student account</p>
+      <h1>Account</h1>
+    </div>
+  </section>
+
+  <div class="account-tabs" role="tablist" aria-label="Account actions">
+    <a
+      id="login-tab"
+      role="tab"
+      aria-controls="login-panel"
+      aria-selected="{{ 'true' if account_tab == 'login' else 'false' }}"
+      class="account-tab {% if account_tab == 'login' %}active{% endif %}"
+      href="{{ url_for('web.account', tab='login', next=redirect_target) }}"
+    >
+      Log in
+    </a>
+    <a
+      id="register-tab"
+      role="tab"
+      aria-controls="register-panel"
+      aria-selected="{{ 'true' if account_tab == 'register' else 'false' }}"
+      class="account-tab {% if account_tab == 'register' %}active{% endif %}"
+      href="{{ url_for('web.account', tab='register', next=redirect_target) }}"
+    >
+      Register
+    </a>
+  </div>
+
+  {% if account_tab == 'login' %}
+    <section id="login-panel" class="form-panel" role="tabpanel" aria-labelledby="login-tab">
+      <p class="eyebrow">Welcome back</p>
+      <h2>Log in</h2>
+      <form action="{{ url_for('web.login', next=redirect_target) }}" method="post">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <label for="login-username">Username</label>
+        <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" minlength="{{ username_min_length }}" maxlength="{{ username_max_length }}" autofocus required>
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" minlength="{{ password_min_length }}" maxlength="{{ password_max_length }}" required>
+        <button class="button" type="submit">Log in</button>
+      </form>
+    </section>
+  {% else %}
+    <section id="register-panel" class="form-panel" role="tabpanel" aria-labelledby="register-tab">
+      <p class="eyebrow">Join your campus marketplace</p>
+      <h2>Create a student account</h2>
+      <form action="{{ url_for('web.register', next=redirect_target) }}" method="post">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <label for="register-username">Username</label>
+        <input id="register-username" name="username" type="text" value="{{ request.form.get('username', '') }}" autocomplete="username" autocapitalize="none" minlength="{{ username_min_length }}" maxlength="{{ username_max_length }}" autofocus required>
+        <label for="register-password">Password</label>
+        <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="{{ password_min_length }}" maxlength="{{ password_max_length }}" required>
+        <button class="button" type="submit">Create account</button>
+      </form>
+    </section>
+  {% endif %}
+{% endblock %}

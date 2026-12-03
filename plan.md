@@ -627,98 +627,114 @@ Preserve existing routes and behavior through compatibility redirects or aliases
 
 ### 34.1. Consolidate the signed-in Offers navigation
 
-- [ ] Replace the separate received-offer and sent-offer navigation links with one **Offers** link.
-- [ ] Link the new Offers entry to `/offers`.
-- [ ] Keep the unread received-offer count beside the Offers link.
-- [ ] Mark the Offers link active for both received and sent tab selections.
-- [ ] Remove **Sent offers** from the primary navigation.
-- [ ] Retain existing route names for accept, decline, and withdraw operations.
+**Implemented:** the navigation now contains one Offers entry for both inbox views.
+
+- [x] Replace the separate received-offer and sent-offer navigation links with one **Offers** link.
+- [x] Link the new Offers entry to `/offers`.
+- [x] Keep the unread received-offer count beside the Offers link.
+- [x] Mark the Offers link active for both received and sent tab selections.
+- [x] Remove **Sent offers** from the primary navigation.
+- [x] Retain existing route names for accept, decline, and withdraw operations.
 
 ### 34.2. Create the tab-style Offers page
 
-- [ ] Extend `/offers` to accept `tab=received` or `tab=sent`.
-- [ ] Default `/offers` to the Received tab.
-- [ ] Reject unknown tab values safely with a default to Received and concise feedback if appropriate.
-- [ ] Render Received and Sent links as accessible tabs with `aria-controls`, `aria-selected`, `role="tab"`, and matching tab panels.
-- [ ] For Received, preserve seller inbox data, unread handling, offer statuses, accept actions, and decline actions.
-- [ ] Opening `/offers?tab=received` should continue to mark received offers read.
-- [ ] Sent-tab visits must not mark received offers read or expose received-offer data.
-- [ ] For Sent, render only offers sent by the authenticated student and preserve withdraw actions.
-- [ ] Add buyer/seller empty states specific to the selected tab.
-- [ ] Keep both actions and offer cards keyboard accessible and mobile responsive.
+**Implemented:** `/offers` supports Received and Sent server-rendered tabs.
+
+- [x] Extend `/offers` to accept `tab=received` or `tab=sent`.
+- [x] Default `/offers` to the Received tab.
+- [x] Reject unknown tab values safely with a default to Received and concise feedback if appropriate.
+- [x] Render Received and Sent links as accessible tabs with `aria-controls`, `aria-selected`, `role="tab"`, and matching tab panels.
+- [x] For Received, preserve seller inbox data, unread handling, offer statuses, accept actions, and decline actions.
+- [x] Opening `/offers?tab=received` should continue to mark received offers read.
+- [x] Sent-tab visits must not mark received offers read or expose received-offer data.
+- [x] For Sent, render only offers sent by the authenticated student and preserve withdraw actions.
+- [x] Add buyer/seller empty states specific to the selected tab.
+- [x] Keep both actions and offer cards keyboard accessible and mobile responsive.
 
 ### 34.3. Consolidate and retain offer routes
 
-- [ ] Add a combined `offers_page()` route or refactor the existing received/sent route handlers into shared private helpers.
-- [ ] Keep `received_offers()` available as a compatibility redirect to `/offers?tab=received`.
-- [ ] Keep `sent_offers()` available as a compatibility redirect to `/offers?tab=sent`.
-- [ ] Update accepted, declined, and withdrawn action redirects to return to the relevant tab.
-- [ ] Accepted or declined offers should return to `/offers?tab=received`.
-- [ ] Withdrawn offers should return to `/offers?tab=sent`.
-- [ ] Preserve CSRF validation and all existing ownership/status checks.
-- [ ] Do not expose another student's received or sent offer data in either tab.
+**Implemented:** the combined Offers route and compatibility redirects preserve existing actions.
+
+- [x] Add a combined `offers_page()` route or refactor the existing received/sent route handlers into shared private helpers.
+- [x] Keep `received_offers()` available as a compatibility redirect to `/offers?tab=received`.
+- [x] Keep `sent_offers()` available as a compatibility redirect to `/offers?tab=sent`.
+- [x] Update accepted, declined, and withdrawn action redirects to return to the relevant tab.
+- [x] Accepted or declined offers should return to `/offers?tab=received`.
+- [x] Withdrawn offers should return to `/offers?tab=sent`.
+- [x] Preserve CSRF validation and all existing ownership/status checks.
+- [x] Do not expose another student's received or sent offer data in either tab.
 
 ### 34.4. Combine Login and Register into one Account entry
 
-- [ ] Replace separate **Log in** and **Register** navigation links with one **Account** link for signed-out users.
-- [ ] Link the Account entry to `/account?tab=login`.
-- [ ] Add `/account` with `tab=login` or `tab=register`.
-- [ ] Default `/account` to the Login tab.
-- [ ] Render login and registration as accessible server-rendered tabs.
-- [ ] Preserve separate username, password, submit action, validation feedback, and CSRF fields within each tab.
-- [ ] Keep login and registration form submission routes isolated by POST action while sharing the account tab page.
-- [ ] Keep `/login` and `/register` as compatibility routes.
-- [ ] `/login` should redirect to `/account?tab=login`.
-- [ ] `/register` should redirect to `/account?tab=register`.
-- [ ] Direct POSTs to `/login` and `/register` must remain supported and maintain their existing response behavior.
-- [ ] Mark the Account link active on `/account`, `/login`, and `/register`.
+**Implemented:** `/account` provides combined Login/Register tabs and `/login` and `/register` remain direct compatibility paths.
+
+- [x] Replace separate **Log in** and **Register** navigation links with one **Account** link for signed-out users.
+- [x] Link the Account entry to `/account?tab=login`.
+- [x] Add `/account` with `tab=login` or `tab=register`.
+- [x] Default `/account` to the Login tab.
+- [x] Render login and registration as accessible server-rendered tabs.
+- [x] Preserve separate username, password, submit action, validation feedback, and CSRF fields within each tab.
+- [x] Keep login and registration form submission routes isolated by POST action while sharing the account tab page.
+- [x] Keep `/login` and `/register` as compatibility routes.
+- [x] `/login` should redirect to `/account?tab=login`.
+- [x] `/register` should redirect to `/account?tab=register`.
+- [x] Direct POSTs to `/login` and `/register` must remain supported and maintain their existing response behavior.
+- [x] Mark the Account link active on `/account`, `/login`, and `/register`.
 
 ### 34.5. Preserve authentication redirects
 
-- [ ] Move the existing safe `next` redirect logic to the combined Account page.
-- [ ] Login links for signed-out offers should open `/account?tab=login&next=<safe-target>`.
-- [ ] Registration links from signed-out offers should open `/account?tab=register&next=<safe-target>` when registration is the selected action.
-- [ ] Preserve safe-target validation and reject external, scheme-relative, backslash, control-character, and unsupported targets.
-- [ ] After successful login or registration, direct the user according to the existing safe behavior.
-- [ ] Successful registration should continue to show its login prompt in the Login tab.
-- [ ] Do not place secrets or credentials in redirect URLs.
+**Implemented:** Account tab links and direct login/register routes retain safe `next` handling.
+
+- [x] Move the existing safe `next` redirect logic to the combined Account page.
+- [x] Login links for signed-out offers should open `/account?tab=login&next=<safe-target>`.
+- [x] Registration links from signed-out offers should open `/account?tab=register&next=<safe-target>` when registration is the selected action.
+- [x] Preserve safe-target validation and reject external, scheme-relative, backslash, control-character, and unsupported targets.
+- [x] After successful login or registration, direct the user according to the existing safe behavior.
+- [x] Successful registration should continue to show its login prompt in the Login tab.
+- [x] Do not place secrets or credentials in redirect URLs.
 
 ### 34.6. Update templates and CSS
 
-- [ ] Replace the two separate account navigation links with one **Account** link.
-- [ ] Update [base.html](/E:/Studium%20Repos/campus_book_exchange/src/campus_book_exchange/public/templates/base.html) for the single Offers and Account navigation entries.
-- [ ] Merge [offers.html](/E:/Studium%20Repos/campus_book_exchange/public/templates/offers.html) and [sent_offers.html](/E:/Studium%20Repos/campus_book_exchange/public/templates/sent_offers.html) only if the existing route structure makes a shared template clearer; keep SRP and template complexity manageable.
-- [ ] Keep or add dedicated account and offers tab partials rather than duplicating large action/card markup unnecessarily.
-- [ ] Add focused tab CSS for active, inactive, hover, and focus-visible states.
-- [ ] Preserve compact spacing and a 44px minimum interactive target.
-- [ ] Stack tabs and actions correctly on narrow viewports.
-- [ ] Keep the received-unread badge and status labels readable at mobile widths.
-- [ ] Preserve existing confirmation dialogs and CSRF hidden fields.
+**Implemented:** shared tab markup and responsive tab styling are available.
+
+- [x] Replace the two separate account navigation links with one **Account** link.
+- [x] Update [base.html](/E:/Studium%20Repos/campus_book_exchange/src/campus_book_exchange/public/templates/base.html) for the single Offers and Account navigation entries.
+- [x] Merge [offers.html](/E:/Studium%20Repos/campus_book_exchange/public/templates/offers.html) and [sent_offers.html](/E:/Studium%20Repos/campus_book_exchange/public/templates/sent_offers.html) only if the existing route structure makes a shared template clearer; keep SRP and template complexity manageable.
+- [x] Keep or add dedicated account and offers tab partials rather than duplicating large action/card markup unnecessarily.
+- [x] Add focused tab CSS for active, inactive, hover, and focus-visible states.
+- [x] Preserve compact spacing and a 44px minimum interactive target.
+- [x] Stack tabs and actions correctly on narrow viewports.
+- [x] Keep the received-unread badge and status labels readable at mobile widths.
+- [x] Preserve existing confirmation dialogs and CSRF hidden fields.
 
 ### 34.7. Update tests
 
-- [ ] Update route tests that currently expect separate login/register and offers/sent-offers navigation links.
-- [ ] Test `/offers` defaults to Received and `/offers?tab=sent` displays only sent offers.
-- [ ] Test unknown or malformed `tab` values fall back safely to Received.
-- [ ] Test `/offers?tab=received` marks received offers read and `/offers?tab=sent` does not.
-- [ ] Test navigation contains one Offers link and no separate Sent offers link.
-- [ ] Test `/account` defaults to Login and `/account?tab=register` renders registration.
-- [ ] Test `/login` and `/register` compatibility redirects.
-- [ ] Test direct POST behavior for `/login` and `/register`.
-- [ ] Test the Account link replaces separate login/register links.
-- [ ] Test safe `next` targets through the combined account page.
-- [ ] Test accept/decline return to Received and withdraw returns to Sent.
-- [ ] Test CSRF remains required for every tab action.
-- [ ] Test narrow layout and accessible tab attributes at the template level.
+**Implemented:** route tests cover combined navigation, tab pages, compatibility redirects, and existing POST behavior.
+
+- [x] Update route tests that currently expect separate login/register and offers/sent-offers navigation links.
+- [x] Test `/offers` defaults to Received and `/offers?tab=sent` displays only sent offers.
+- [x] Test unknown or malformed `tab` values fall back safely to Received.
+- [x] Test `/offers?tab=received` marks received offers read and `/offers?tab=sent` does not.
+- [x] Test navigation contains one Offers link and no separate Sent offers link.
+- [x] Test `/account` defaults to Login and `/account?tab=register` renders registration.
+- [x] Test `/login` and `/register` compatibility redirects.
+- [x] Test direct POST behavior for `/login` and `/register`.
+- [x] Test the Account link replaces separate login/register links.
+- [x] Test safe `next` targets through the combined account page.
+- [x] Test accept/decline return to Received and withdraw returns to Sent.
+- [x] Test CSRF remains required for every tab action.
+- [x] Test narrow layout and accessible tab attributes at the template level.
 
 ### 34.8. Update documentation
 
-- [ ] Update the README navigation description.
-- [ ] Update the user guide to explain one Offers link with Received/Sent tabs.
-- [ ] Update the user guide to explain one Account entry with Login/Register tabs.
-- [ ] Document compatibility routes `/login`, `/register`, `/offers`, `/offers/sent`, and tab query parameters.
-- [ ] Update development documentation for the combined route structure.
-- [ ] Update acceptance/manual testing instructions for tab navigation and unread behavior.
+**Implemented:** README, user guide, development guide, and plan describe the combined UI.
+
+- [x] Update the README navigation description.
+- [x] Update the user guide to explain one Offers link with Received/Sent tabs.
+- [x] Update the user guide to explain one Account entry with Login/Register tabs.
+- [x] Document compatibility routes `/login`, `/register`, `/offers`, `/offers/sent`, and tab query parameters.
+- [x] Update development documentation for the combined route structure.
+- [x] Update acceptance/manual testing instructions for tab navigation and unread behavior.
 
 ## Manual acceptance check
 
