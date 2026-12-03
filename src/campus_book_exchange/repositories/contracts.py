@@ -1,5 +1,6 @@
 """Repository interfaces used by application services."""
 
+from enum import Enum
 from typing import Protocol
 
 from campus_book_exchange.models import BookListing, Offer, Student
@@ -34,8 +35,22 @@ class OfferRepository(Protocol):
 
     def add(self, offer: Offer) -> None: ...
 
+    def create_for_available_listing(
+        self,
+        offer: Offer,
+    ) -> "OfferCreationStatus": ...
+
     def list_for_listing(self, listing_id: str) -> tuple[Offer, ...]: ...
 
     def mark_as_read(self, offer_ids: tuple[str, ...]) -> int: ...
 
     def remove_for_listing(self, listing_id: str) -> int: ...
+
+
+class OfferCreationStatus(str, Enum):
+    """Outcome of an atomic offer creation attempt."""
+
+    CREATED = "created"
+    LISTING_NOT_FOUND = "listing_not_found"
+    SELF_SUBMISSION = "self_submission"
+    UNAVAILABLE = "unavailable"

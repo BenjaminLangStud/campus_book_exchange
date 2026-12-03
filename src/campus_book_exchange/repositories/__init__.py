@@ -1,7 +1,12 @@
 """In-memory and SQLite data repositories."""
 
 from .book_listing_repository import InMemoryBookListingRepository
-from .contracts import BookListingRepository, OfferRepository, StudentRepository
+from .contracts import (
+    BookListingRepository,
+    OfferCreationStatus,
+    OfferRepository,
+    StudentRepository,
+)
 from .offer_repository import InMemoryOfferRepository
 from .sqlite_book_listing_repository import SQLiteBookListingRepository
 from .sqlite_database import SQLiteDatabase
@@ -15,6 +20,7 @@ __all__ = [
     "InMemoryOfferRepository",
     "InMemoryStudentRepository",
     "OfferRepository",
+    "OfferCreationStatus",
     "SQLiteBookListingRepository",
     "SQLiteDatabase",
     "SQLiteOfferRepository",

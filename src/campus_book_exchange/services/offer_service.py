@@ -8,6 +8,7 @@ from uuid import uuid4
 from campus_book_exchange.models import BookListing, BookStatus, Offer
 from campus_book_exchange.repositories import (
     BookListingRepository,
+    OfferCreationStatus,
     OfferRepository,
 )
 from campus_book_exchange.validation import (
@@ -74,17 +75,27 @@ class OfferService:
             MAX_MESSAGE_LENGTH,
         )
         price = self._parse_optional_price(proposed_price)
-        listing = self.get_offer_target(listing_id, clean_sender_id)
-
         offer = Offer(
             offer_id=str(uuid4()),
-            listing_id=listing.listing_id,
+            listing_id=listing_id,
             sender_id=clean_sender_id,
             message_text=clean_message,
             proposed_price=price,
             created_at=self._now(),
         )
-        self._offer_repository.add(offer)
+        status = self._offer_repository.create_for_available_listing(offer)
+        if status is OfferCreationStatus.LISTING_NOT_FOUND:
+            raise ListingNotFoundError("The requested book listing was not found.")
+        if status is OfferCreationStatus.SELF_SUBMISSION:
+            raise OfferSelfSubmissionError(
+                "You cannot make an offer on your own book."
+            )
+        if status is OfferCreationStatus.UNAVAILABLE:
+            raise OfferListingUnavailableError(
+                "This book is not currently accepting offers."
+            )
+        if status is not OfferCreationStatus.CREATED:
+            raise RuntimeError("The offer repository returned an unknown status.")
         return offer
 
     def list_received_offers(self, seller_id: str) -> tuple[Offer, ...]:

@@ -40,7 +40,9 @@ def create_services(
     """Create repositories and their application services."""
     if database is None:
         listing_repository: BookListingRepository = InMemoryBookListingRepository()
-        offer_repository: OfferRepository = InMemoryOfferRepository()
+        offer_repository: OfferRepository = InMemoryOfferRepository(
+            listing_repository
+        )
         student_repository: StudentRepository = InMemoryStudentRepository()
     else:
         listing_repository = SQLiteBookListingRepository(database)

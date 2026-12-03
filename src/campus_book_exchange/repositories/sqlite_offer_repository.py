@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from campus_book_exchange.models import Offer
 
+from .contracts import OfferCreationStatus
 from .sqlite_database import SQLiteDatabase
 from .sqlite_utils import deserialize_datetime, serialize_datetime
 
@@ -40,6 +41,55 @@ class SQLiteOfferRepository:
                         int(offer.is_read),
                     ),
                 )
+        except sqlite3.IntegrityError as error:
+            raise ValueError(
+                "The offer identifier is duplicated or its listing or sender does not exist."
+            ) from error
+
+    def create_for_available_listing(
+        self,
+        offer: Offer,
+    ) -> OfferCreationStatus:
+        """Verify listing eligibility and insert an offer in one transaction."""
+        try:
+            with self._database.connection() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    """
+                    SELECT seller_id, status, is_listed
+                    FROM book_listings
+                    WHERE listing_id = ?
+                    """,
+                    (offer.listing_id,),
+                ).fetchone()
+                if row is None:
+                    return OfferCreationStatus.LISTING_NOT_FOUND
+                if str(row["seller_id"]) == offer.sender_id:
+                    return OfferCreationStatus.SELF_SUBMISSION
+                if str(row["status"]) != "available" or not bool(row["is_listed"]):
+                    return OfferCreationStatus.UNAVAILABLE
+                connection.execute(
+                    """
+                    INSERT INTO offers (
+                        offer_id, listing_id, sender_id, message_text,
+                        proposed_price, created_at, is_read
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        offer.offer_id,
+                        offer.listing_id,
+                        offer.sender_id,
+                        offer.message_text,
+                        (
+                            str(offer.proposed_price)
+                            if offer.proposed_price is not None
+                            else None
+                        ),
+                        serialize_datetime(offer.created_at),
+                        int(offer.is_read),
+                    ),
+                )
+                return OfferCreationStatus.CREATED
         except sqlite3.IntegrityError as error:
             raise ValueError(
                 "The offer identifier is duplicated or its listing or sender does not exist."

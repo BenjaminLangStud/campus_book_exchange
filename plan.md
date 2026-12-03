@@ -355,7 +355,7 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
 
 **Goal:** Prevent concurrent operations from offering on unavailable listings or changing listing state inconsistently.
 
-- [ ] **29.1. Add repository-level offer transactions**
+- [x] **29.1. Add repository-level offer transactions**
   - Add an atomic offer creation operation that verifies the listing exists, is owned by another student, is available, and is listed.
   - Perform the listing lookup and offer insert in one explicit database transaction.
   - Map repository-level transaction conflicts to existing `ListingNotFoundError`, `OfferSelfSubmissionError`, or `OfferListingUnavailableError` domain errors.

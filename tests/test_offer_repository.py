@@ -1,7 +1,14 @@
 """Tests for in-memory offer storage."""
 
-from campus_book_exchange.models import Offer
-from campus_book_exchange.repositories import InMemoryOfferRepository
+from decimal import Decimal
+from datetime import datetime, timezone
+
+from campus_book_exchange.models import BookListing, Offer
+from campus_book_exchange.repositories import (
+    InMemoryBookListingRepository,
+    InMemoryOfferRepository,
+    OfferCreationStatus,
+)
 
 from tests.helpers import MutableClock
 
@@ -42,3 +49,57 @@ def test_offers_are_grouped_by_listing_and_removed_with_the_listing(
     assert repository.remove_for_listing("listing-1") == 2
     assert repository.list_for_listing("listing-1") == ()
     assert repository.list_for_listing("listing-2") == (unrelated_offer,)
+
+
+def test_in_memory_offer_creation_checks_listing_atomically(
+    clock: MutableClock,
+) -> None:
+    listing_repository = InMemoryBookListingRepository()
+    repository = InMemoryOfferRepository(listing_repository)
+    listing = BookListing(
+        "listing-1",
+        "Book",
+        "Author",
+        "Good",
+        Decimal("25"),
+        "seller-1",
+        datetime(2026, 1, 1, tzinfo=timezone.utc),
+    )
+    listing_repository.add(listing)
+    offer = Offer(
+        "offer-1",
+        listing.listing_id,
+        "buyer-1",
+        "Interested",
+        None,
+        clock.current_time,
+    )
+
+    assert repository.create_for_available_listing(offer) is OfferCreationStatus.CREATED
+    assert repository.list_for_listing(listing.listing_id) == (offer,)
+
+    missing = Offer(
+        "offer-2",
+        "missing",
+        "buyer-1",
+        "Interested",
+        None,
+        clock.current_time,
+    )
+    assert (
+        repository.create_for_available_listing(missing)
+        is OfferCreationStatus.LISTING_NOT_FOUND
+    )
+
+    self_offer = Offer(
+        "offer-3",
+        listing.listing_id,
+        "seller-1",
+        "Interested",
+        None,
+        clock.current_time,
+    )
+    assert (
+        repository.create_for_available_listing(self_offer)
+        is OfferCreationStatus.SELF_SUBMISSION
+    )

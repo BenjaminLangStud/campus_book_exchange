@@ -9,6 +9,7 @@ import pytest
 
 from campus_book_exchange.models import BookListing, BookStatus, Offer, Student
 from campus_book_exchange.repositories import (
+    OfferCreationStatus,
     SQLiteBookListingRepository,
     SQLiteDatabase,
     SQLiteOfferRepository,
@@ -155,6 +156,84 @@ def test_offer_read_state_persists_and_listing_deletion_cascades(
     assert offer_repository.list_for_listing(listing.listing_id) == ()
     assert offer_repository.list_for_listing(unrelated_listing.listing_id) == (
         unrelated_offer,
+    )
+
+
+def test_sqlite_offer_creation_checks_listing_in_one_transaction(
+    tmp_path: Path,
+) -> None:
+    _, student_repository, listing_repository, offer_repository = (
+        _create_repositories(tmp_path)
+    )
+    seller = Student("seller-1", "Seller", "seller-hash")
+    buyer = Student("buyer-1", "Buyer", "buyer-hash")
+    student_repository.add(seller)
+    student_repository.add(buyer)
+    listing = BookListing(
+        "listing-1",
+        "Algorithms",
+        "Ada Author",
+        "Good",
+        Decimal("25"),
+        seller.student_id,
+        datetime(2026, 12, 2, tzinfo=timezone.utc),
+    )
+    listing_repository.add(listing)
+    created_at = datetime(2026, 12, 2, tzinfo=timezone.utc)
+
+    offer = Offer(
+        "offer-1",
+        listing.listing_id,
+        buyer.student_id,
+        "Interested",
+        None,
+        created_at,
+    )
+    assert (
+        offer_repository.create_for_available_listing(offer)
+        is OfferCreationStatus.CREATED
+    )
+    assert offer_repository.list_for_listing(listing.listing_id) == (offer,)
+
+    missing_offer = Offer(
+        "offer-2",
+        "missing",
+        buyer.student_id,
+        "Interested",
+        None,
+        created_at,
+    )
+    assert (
+        offer_repository.create_for_available_listing(missing_offer)
+        is OfferCreationStatus.LISTING_NOT_FOUND
+    )
+
+    self_offer = Offer(
+        "offer-3",
+        listing.listing_id,
+        seller.student_id,
+        "Interested",
+        None,
+        created_at,
+    )
+    assert (
+        offer_repository.create_for_available_listing(self_offer)
+        is OfferCreationStatus.SELF_SUBMISSION
+    )
+
+    listing.status = BookStatus.SOLD
+    listing_repository.update(listing)
+    sold_offer = Offer(
+        "offer-4",
+        listing.listing_id,
+        buyer.student_id,
+        "Interested",
+        None,
+        created_at,
+    )
+    assert (
+        offer_repository.create_for_available_listing(sold_offer)
+        is OfferCreationStatus.UNAVAILABLE
     )
 
 

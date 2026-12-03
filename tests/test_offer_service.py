@@ -25,7 +25,7 @@ def offer_services(
     clock: MutableClock,
 ) -> tuple[ListingService, OfferService, InMemoryOfferRepository]:
     listing_repository = InMemoryBookListingRepository()
-    offer_repository = InMemoryOfferRepository()
+    offer_repository = InMemoryOfferRepository(listing_repository)
     listing_service = ListingService(listing_repository, clock=clock)
     offer_service = OfferService(listing_repository, offer_repository, clock=clock)
     return listing_service, offer_service, offer_repository
