@@ -1,5 +1,7 @@
 """Flask route blueprints."""
 
-from .web import web
+from .auth import auth
+from .books import books
+from .offers import offers
 
-__all__ = ["web"]
+__all__ = ["auth", "books", "offers"]

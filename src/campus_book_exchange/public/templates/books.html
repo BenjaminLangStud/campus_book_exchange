@@ -16,11 +16,11 @@
       </p>
     </div>
     {% if current_student %}
-      <a class="button" href="{{ url_for('web.new_book') }}">List a book</a>
+      <a class="button" href="{{ url_for('books.new_book') }}">List a book</a>
     {% endif %}
   </section>
 
-  <form class="browse-filters" action="{{ url_for('web.list_books') }}" method="get">
+  <form class="browse-filters" action="{{ url_for('books.list_books') }}" method="get">
     <label>
       Search
       <input type="search" name="q" maxlength="160" value="{{ search }}" placeholder="Title or author">
@@ -56,7 +56,7 @@
     </label>
     <button class="button" type="submit">Apply filters</button>
     {% if search or status != 'all' or condition or minimum_price or maximum_price or sort != 'newest' %}
-      <a class="button button-secondary" href="{{ url_for('web.list_books') }}">Reset</a>
+      <a class="button button-secondary" href="{{ url_for('books.list_books') }}">Reset</a>
     {% endif %}
   </form>
 
@@ -98,7 +98,7 @@
             <div class="listing-actions">
               {% if listing.status.value == "available" %}
                 <form
-                  action="{{ url_for('web.mark_book_sold', listing_id=listing.listing_id) }}"
+                  action="{{ url_for('books.mark_book_sold', listing_id=listing.listing_id) }}"
                   method="post"
                   data-confirm-sold
                 >
@@ -108,12 +108,12 @@
               {% endif %}
               <a
                 class="button button-tertiary"
-                href="{{ url_for('web.edit_book', listing_id=listing.listing_id) }}"
+                href="{{ url_for('books.edit_book', listing_id=listing.listing_id) }}"
               >
                 Edit book
               </a>
               <form
-                action="{{ url_for('web.update_listing_visibility', listing_id=listing.listing_id) }}"
+                action="{{ url_for('books.update_listing_visibility', listing_id=listing.listing_id) }}"
                 method="post"
                 {% if listing.is_listed %}data-confirm-unlist{% endif %}
               >
@@ -133,12 +133,12 @@
                     Resolve {{ pending_count }} pending
                     {% if pending_count == 1 %}offer{% else %}offers{% endif %} before deleting.
                   </p>
-                  <a class="button button-secondary" href="{{ url_for('web.received_offers') }}">Resolve offers</a>
+                  <a class="button button-secondary" href="{{ url_for('offers.received_offers') }}">Resolve offers</a>
                 </div>
               {% else %}
                 <a
                   class="button button-danger"
-                  href="{{ url_for('web.confirm_delete_book', listing_id=listing.listing_id) }}"
+                  href="{{ url_for('books.confirm_delete_book', listing_id=listing.listing_id) }}"
                 >
                   Delete book
                 </a>
@@ -146,10 +146,10 @@
             </div>
           {% elif listing.status.value == "available" and listing.is_listed %}
             {% if current_student %}
-              <a class="button offer-button" href="{{ url_for('web.make_offer', listing_id=listing.listing_id) }}">Make an offer</a>
+              <a class="button offer-button" href="{{ url_for('offers.make_offer', listing_id=listing.listing_id) }}">Make an offer</a>
             {% else %}
               <p class="offer-login-prompt">
-                <a href="{{ url_for('web.account', tab='login', next=url_for('web.make_offer', listing_id=listing.listing_id)) }}">Log in to make an offer</a>
+                <a href="{{ url_for('auth.account', tab='login', next=url_for('offers.make_offer', listing_id=listing.listing_id)) }}">Log in to make an offer</a>
               </p>
             {% endif %}
           {% endif %}
@@ -161,9 +161,9 @@
       <h2>{% if search or status != 'all' or condition or minimum_price or maximum_price %}No matching books{% else %}No books listed yet{% endif %}</h2>
       <p>{% if search or status != 'all' or condition or minimum_price or maximum_price %}Try changing or resetting the filters.{% else %}When students add books for sale, they will appear here.{% endif %}</p>
       {% if current_student %}
-        <a class="button" href="{{ url_for('web.new_book') }}">List the first book</a>
+        <a class="button" href="{{ url_for('books.new_book') }}">List the first book</a>
       {% else %}
-        <a class="button" href="{{ url_for('web.register') }}">Create a student account</a>
+        <a class="button" href="{{ url_for('auth.register') }}">Create a student account</a>
       {% endif %}
     </section>
   {% endif %}
@@ -171,11 +171,11 @@
   {% if listing_page.page_count > 1 %}
     <nav class="pagination" aria-label="Listing pages">
       {% if listing_page.page > 1 %}
-        <a class="button button-secondary" href="{{ url_for('web.list_books', q=search, status=status, condition=condition, min_price=minimum_price, max_price=maximum_price, sort=sort, page=listing_page.page - 1) }}">Previous</a>
+        <a class="button button-secondary" href="{{ url_for('books.list_books', q=search, status=status, condition=condition, min_price=minimum_price, max_price=maximum_price, sort=sort, page=listing_page.page - 1) }}">Previous</a>
       {% endif %}
       <span>Page {{ listing_page.page }} of {{ listing_page.page_count }}</span>
       {% if listing_page.page < listing_page.page_count %}
-        <a class="button button-secondary" href="{{ url_for('web.list_books', q=search, status=status, condition=condition, min_price=minimum_price, max_price=maximum_price, sort=sort, page=listing_page.page + 1) }}">Next</a>
+        <a class="button button-secondary" href="{{ url_for('books.list_books', q=search, status=status, condition=condition, min_price=minimum_price, max_price=maximum_price, sort=sort, page=listing_page.page + 1) }}">Next</a>
       {% endif %}
     </nav>
   {% endif %}

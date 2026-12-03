@@ -26,7 +26,7 @@
           <time datetime="{{ offer.created_at.isoformat() }}">{{ offer.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</time>
           {% if offer.status.value == "pending" %}
             <div class="listing-actions">
-              <form action="{{ url_for('web.withdraw_offer', offer_id=offer.offer_id) }}" method="post" data-confirm-withdraw>
+              <form action="{{ url_for('offers.withdraw_offer', offer_id=offer.offer_id) }}" method="post" data-confirm-withdraw>
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <button class="button button-secondary" type="submit">Withdraw offer</button>
               </form>
@@ -39,7 +39,7 @@
     <section class="empty-state">
       <h2>No sent offers yet</h2>
       <p>Offers you send to sellers will appear here.</p>
-      <a class="button" href="{{ url_for('web.list_books') }}">Browse books</a>
+      <a class="button" href="{{ url_for('books.list_books') }}">Browse books</a>
     </section>
   {% endif %}
 {% endblock %}

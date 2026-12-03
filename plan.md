@@ -749,3 +749,47 @@ Preserve existing routes and behavior through compatibility redirects or aliases
 9. Withdraw a sent offer and confirm the page remains or returns to the Sent tab.
 10. Visit `/offers/sent`, `/login`, and `/register` and confirm compatibility behavior remains clear and predictable.
 11. Verify tabs, action buttons, and navigation remain keyboard accessible and usable at desktop and narrow/mobile widths.
+
+## Completed maintenance: modularize Flask routes into feature blueprints
+
+### Goal
+
+Split the former `routes/web.py` module into focused Flask blueprints for account access, book listings, and offers. Existing browser behavior and public URL paths are preserved.
+
+### Current state
+
+- `create_app()` constructs the SQLite-backed services and registers one `web` blueprint.
+- `routes/web.py` contains account, browsing, listing-management, and offer workflows, plus shared authentication helpers and a template context processor.
+- Templates and route handlers use `web.*` endpoint names throughout.
+- CSRF validation and expired-sold-listing cleanup are application-wide `before_request` hooks in `app.py`.
+
+### Resulting structure and route ownership
+
+- `routes/auth.py` — account page, registration, login, and logout: `/account`, `/register`, `/login`, `/logout`.
+- `routes/books.py` — home redirect, book browsing, listing creation/editing/deletion, sold status, and visibility changes: `/`, `/books`, `/books/new`, `/books/<listing_id>/edit`, `/books/<listing_id>/delete` (GET and POST), `/books/<listing_id>/sold`, `/books/<listing_id>/visibility`.
+- `routes/offers.py` — offer submission and management: `/books/<listing_id>/offer`, `/offers`, `/offers/sent`, `/offers/<offer_id>/accept`, `/offers/<offer_id>/decline`, `/offers/<offer_id>/withdraw`.
+- `routes/common.py` — only shared route helpers, such as typed service access and current/required student lookup. Keep safe redirect validation with the account flow unless another route needs it.
+- `routes/__init__.py` — export the three blueprints for registration by the application factory.
+
+Use descriptive blueprint names such as `auth`, `books`, and `offers`. Do not add URL prefixes or change existing paths. Keep the `/offers/sent` compatibility redirect.
+
+### Completed implementation
+
+- [x] Extract typed shared route helpers for service access and current/required student lookup without cross-importing feature blueprints.
+- [x] Move account, book, and offer handlers into their respective feature modules while preserving paths, methods, validation, authorization, statuses, flash messages, and redirects.
+- [x] Register all three blueprints in `create_app()` and register shared template context application-wide.
+- [x] Keep CSRF validation and expired-listing cleanup as application-wide request hooks.
+- [x] Update internal endpoint references, templates, forms, and navigation state checks to the new blueprint names.
+- [x] Remove the monolithic route module after moving all handlers.
+
+### Verification
+
+- [x] Route integration tests pass, including a focused check that routes are assigned to the feature blueprints.
+- [x] The full suite passes (`84 passed`).
+- [x] Existing paths, methods, template rendering, navigation states, CSRF protection, expiry cleanup, authorization, status codes, and redirects are covered by route tests.
+- [x] Review the diff for scope and whitespace errors.
+
+### Out of scope
+
+- Changing URL paths, route behavior, services, repositories, database schema, or frontend design.
+- Introducing API blueprints, route-prefix versioning, additional dependencies, or a new routing abstraction layer.

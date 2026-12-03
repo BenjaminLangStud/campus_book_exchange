@@ -18,7 +18,7 @@
       aria-controls="received-panel"
       aria-selected="{{ 'true' if offers_tab == 'received' else 'false' }}"
       class="offer-tab {% if offers_tab == 'received' %}active{% endif %}"
-      href="{{ url_for('web.received_offers', tab='received') }}"
+      href="{{ url_for('offers.received_offers', tab='received') }}"
     >
       Received
       {% if unread_offer_count %}
@@ -31,7 +31,7 @@
       aria-controls="sent-panel"
       aria-selected="{{ 'true' if offers_tab == 'sent' else 'false' }}"
       class="offer-tab {% if offers_tab == 'sent' %}active{% endif %}"
-      href="{{ url_for('web.received_offers', tab='sent') }}"
+      href="{{ url_for('offers.received_offers', tab='sent') }}"
     >
       Sent
     </a>
@@ -59,11 +59,11 @@
           <time datetime="{{ offer.created_at.isoformat() }}">{{ offer.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</time>
           {% if offer.status.value == "pending" and listing and listing.status.value == "available" and listing.is_listed %}
             <div class="listing-actions">
-              <form action="{{ url_for('web.accept_offer', offer_id=offer.offer_id) }}" method="post" data-confirm-accept>
+              <form action="{{ url_for('offers.accept_offer', offer_id=offer.offer_id) }}" method="post" data-confirm-accept>
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <button class="button" type="submit">Accept offer</button>
               </form>
-              <form action="{{ url_for('web.decline_offer', offer_id=offer.offer_id) }}" method="post">
+              <form action="{{ url_for('offers.decline_offer', offer_id=offer.offer_id) }}" method="post">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <button class="button button-secondary" type="submit">Decline offer</button>
               </form>
@@ -75,7 +75,7 @@
         <section class="empty-state">
           <h2>No received offers yet</h2>
           <p>Offers sent on your listed books will appear here.</p>
-          <a class="button" href="{{ url_for('web.list_books') }}">Browse your books</a>
+          <a class="button" href="{{ url_for('books.list_books') }}">Browse your books</a>
         </section>
       {% endif %}
     </section>
@@ -102,7 +102,7 @@
           <time datetime="{{ offer.created_at.isoformat() }}">{{ offer.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</time>
           {% if offer.status.value == "pending" %}
             <div class="listing-actions">
-              <form action="{{ url_for('web.withdraw_offer', offer_id=offer.offer_id) }}" method="post" data-confirm-withdraw>
+              <form action="{{ url_for('offers.withdraw_offer', offer_id=offer.offer_id) }}" method="post" data-confirm-withdraw>
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <button class="button button-secondary" type="submit">Withdraw offer</button>
               </form>
@@ -114,7 +114,7 @@
         <section class="empty-state">
           <h2>No sent offers yet</h2>
           <p>Offers you send to sellers will appear here.</p>
-          <a class="button" href="{{ url_for('web.list_books') }}">Browse books</a>
+          <a class="button" href="{{ url_for('books.list_books') }}">Browse books</a>
         </section>
       {% endif %}
     </section>

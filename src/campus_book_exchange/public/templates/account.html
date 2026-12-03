@@ -17,7 +17,7 @@
       aria-controls="login-panel"
       aria-selected="{{ 'true' if account_tab == 'login' else 'false' }}"
       class="account-tab {% if account_tab == 'login' %}active{% endif %}"
-      href="{{ url_for('web.account', tab='login', next=redirect_target) }}"
+      href="{{ url_for('auth.account', tab='login', next=redirect_target) }}"
     >
       Log in
     </a>
@@ -27,7 +27,7 @@
       aria-controls="register-panel"
       aria-selected="{{ 'true' if account_tab == 'register' else 'false' }}"
       class="account-tab {% if account_tab == 'register' %}active{% endif %}"
-      href="{{ url_for('web.account', tab='register', next=redirect_target) }}"
+      href="{{ url_for('auth.account', tab='register', next=redirect_target) }}"
     >
       Register
     </a>
@@ -37,7 +37,7 @@
     <section id="login-panel" class="form-panel" role="tabpanel" aria-labelledby="login-tab">
       <p class="eyebrow">Welcome back</p>
       <h2>Log in</h2>
-      <form action="{{ url_for('web.login', next=redirect_target) }}" method="post">
+      <form action="{{ url_for('auth.login', next=redirect_target) }}" method="post">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <label for="login-username">Username</label>
         <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" minlength="{{ username_min_length }}" maxlength="{{ username_max_length }}" autofocus required>
@@ -50,7 +50,7 @@
     <section id="register-panel" class="form-panel" role="tabpanel" aria-labelledby="register-tab">
       <p class="eyebrow">Join your campus marketplace</p>
       <h2>Create a student account</h2>
-      <form action="{{ url_for('web.register', next=redirect_target) }}" method="post">
+      <form action="{{ url_for('auth.register', next=redirect_target) }}" method="post">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <label for="register-username">Username</label>
         <input id="register-username" name="username" type="text" value="{{ request.form.get('username', '') }}" autocomplete="username" autocapitalize="none" minlength="{{ username_min_length }}" maxlength="{{ username_max_length }}" autofocus required>

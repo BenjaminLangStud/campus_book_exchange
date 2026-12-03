@@ -11,12 +11,12 @@
       This action cannot be undone.
     </p>
     <form
-      action="{{ url_for('web.delete_book', listing_id=listing.listing_id) }}"
+      action="{{ url_for('books.delete_book', listing_id=listing.listing_id) }}"
       method="post"
     >
       <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <button class="button button-danger" type="submit">Permanently delete</button>
-      <a class="button button-secondary" href="{{ url_for('web.list_books') }}">Cancel</a>
+      <a class="button button-secondary" href="{{ url_for('books.list_books') }}">Cancel</a>
     </form>
   </section>
 {% endblock %}

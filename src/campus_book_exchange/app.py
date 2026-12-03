@@ -9,7 +9,8 @@ from pathlib import Path
 from flask import Flask, request
 
 from campus_book_exchange.repositories import SQLiteDatabase
-from campus_book_exchange.routes import web
+from campus_book_exchange.routes import auth, books, offers
+from campus_book_exchange.routes.common import register_template_context
 from campus_book_exchange.services import create_services
 from campus_book_exchange.csrf import ensure_csrf_token, validate_csrf_request
 
@@ -49,6 +50,7 @@ def create_app(
     database.initialize()
     services = create_services(clock=clock, database=database)
     app.extensions["campus_book_exchange"] = services
+    register_template_context(app)
 
     @app.context_processor
     def inject_csrf_token() -> dict[str, str]:
@@ -62,5 +64,7 @@ def create_app(
     def remove_expired_sold_listings() -> None:
         services.listing_service.remove_expired_sold_listings()
 
-    app.register_blueprint(web)
+    app.register_blueprint(auth)
+    app.register_blueprint(books)
+    app.register_blueprint(offers)
     return app

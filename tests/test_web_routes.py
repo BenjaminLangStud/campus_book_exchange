@@ -47,6 +47,19 @@ def _login(client: FlaskClient, username: str) -> None:
     assert response.status_code == 302
 
 
+def test_routes_are_registered_on_feature_blueprints(app: Flask) -> None:
+    assert set(app.blueprints) == {"auth", "books", "offers"}
+
+    route_endpoints = {
+        rule.rule: rule.endpoint
+        for rule in app.url_map.iter_rules()
+    }
+    assert route_endpoints["/account"] == "auth.account"
+    assert route_endpoints["/books"] == "books.list_books"
+    assert route_endpoints["/books/<listing_id>/offer"] == "offers.make_offer"
+    assert route_endpoints["/offers"] == "offers.received_offers"
+
+
 def test_registration_login_and_logout_manage_session(
     client: FlaskClient,
 ) -> None:

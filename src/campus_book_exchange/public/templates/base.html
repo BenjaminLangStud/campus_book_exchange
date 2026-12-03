@@ -10,27 +10,27 @@
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <header class="site-header">
-      <a class="brand" href="{{ url_for('web.list_books') }}">Campus Book Exchange</a>
+      <a class="brand" href="{{ url_for('books.list_books') }}">Campus Book Exchange</a>
       <nav aria-label="Main navigation">
-        <a href="{{ url_for('web.list_books') }}" {% if request.endpoint == 'web.list_books' %}aria-current="page"{% endif %}>Browse books</a>
+        <a href="{{ url_for('books.list_books') }}" {% if request.endpoint == 'books.list_books' %}aria-current="page"{% endif %}>Browse books</a>
         {% if current_student %}
-          <a href="{{ url_for('web.new_book') }}" {% if request.endpoint == 'web.new_book' %}aria-current="page"{% endif %}>List a book</a>
-          <a class="offers-nav-link" href="{{ url_for('web.received_offers', tab='received') }}" {% if request.endpoint == 'web.received_offers' %}aria-current="page"{% endif %}>
+          <a href="{{ url_for('books.new_book') }}" {% if request.endpoint == 'books.new_book' %}aria-current="page"{% endif %}>List a book</a>
+          <a class="offers-nav-link" href="{{ url_for('offers.received_offers', tab='received') }}" {% if request.endpoint == 'offers.received_offers' %}aria-current="page"{% endif %}>
             Offers
             {% if unread_offer_count %}
               <span class="offer-count" aria-label="{{ unread_offer_count }} unread {% if unread_offer_count == 1 %}offer{% else %}offers{% endif %}">{{ unread_offer_count }}</span>
             {% endif %}
           </a>
           <span class="nav-user">{{ current_student.username }}</span>
-          <form class="inline-form" action="{{ url_for('web.logout') }}" method="post">
+          <form class="inline-form" action="{{ url_for('auth.logout') }}" method="post">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <button class="nav-button" type="submit">Log out</button>
           </form>
         {% else %}
           <a
             class="nav-account"
-            href="{{ url_for('web.account', tab='login') }}"
-            {% if request.endpoint in ['web.account', 'web.login', 'web.register'] %}aria-current="page"{% endif %}
+            href="{{ url_for('auth.account', tab='login') }}"
+            {% if request.endpoint in ['auth.account', 'auth.login', 'auth.register'] %}aria-current="page"{% endif %}
           >
             Account
           </a>
