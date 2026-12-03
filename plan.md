@@ -537,3 +537,59 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
 7. Accept an offer and verify the listing becomes sold and remains visible only for the existing seven-day retention period.
 8. Withdraw or decline offers and verify invalid follow-up transitions are rejected.
 9. Restart the app against the same SQLite database and verify accounts, listings, and offer states remain available.
+
+## Planned UX improvement: unlisted books and permanent deletion
+
+### Goal
+
+Make unlisting and permanent deletion predictable for sellers and students who already have an active offer, while protecting offer privacy and preventing accidental data loss.
+
+### Behavior and dependencies
+
+- Treat an **open offer** as an offer in the pending state introduced by planned step 32. A resolved offer is accepted, declined, or withdrawn.
+- An unlisted book remains visible to its seller and to students who sent a pending offer for it. It is hidden from every other student, including students who do not have an offer.
+- Students who can see an unlisted book because of a pending offer may view its listing details and their own offer context, but cannot submit another offer while the book is unlisted. They must never see another student's offer.
+- If an offer is resolved while the book remains unlisted, the former offer sender no longer has the pending-offer visibility exception. The seller continues to see and manage the book.
+- A seller cannot permanently delete a listing while it has any pending offers. The seller must resolve every pending offer first; accepting or declining an offer follows the offer lifecycle rules in step 32.
+- Once no pending offers remain, the seller may permanently delete their own listing. Deletion requires an explicit confirmation and removes all associated offers, including resolved offers, according to the existing deletion/cascade behavior.
+- These rules refine the deletion permissions in step 30: deletion is not allowed for a listing with pending offers, regardless of whether it is listed, unlisted, available, or sold.
+- Implement offer-status and access rules alongside step 32, and listing deletion alongside step 30. Keep authorization and eligibility enforcement in services/repositories; the interface is not the security boundary.
+
+### Implementation checklist
+
+- [ ] **33.1. Preserve access for students with pending offers**
+  - Extend the listing visibility query/service to include an unlisted listing for its seller or a student who has a pending offer on it.
+  - Apply the same visibility rule to direct listing/offer-context routes so an unlisted book cannot be hidden on browse but exposed inconsistently through another URL.
+  - Keep all other students from seeing the listing, and keep each offer's message and status private to its sender and the listing's seller.
+  - Keep new offer submission disabled and rejected by the service for unlisted books, including for students who already have a pending offer.
+  - Remove the visibility exception as soon as the student's offer is no longer pending.
+
+- [ ] **33.2. Block deletion until pending offers are resolved**
+  - Add a service-level deletion guard that checks for pending offers before removing a listing.
+  - Return a clear conflict/error result when pending offers remain; do not partially delete the listing or any offers.
+  - Show sellers how many pending offers need resolution and link them to the relevant seller offer view.
+  - Recheck the pending-offer condition atomically with deletion so concurrent offer-state changes cannot bypass the rule.
+  - Preserve owner-only deletion and existing cascading cleanup of all offers after deletion becomes eligible.
+
+- [ ] **33.3. Add a deliberate permanent-delete confirmation**
+  - Add a clearly labeled destructive delete action to the seller's listing controls, separate from unlisting and marking sold.
+  - Require a confirmation step that identifies the book and explains that deletion is permanent and removes its offer history.
+  - Do not offer a delete submission while pending offers exist; show the blocking reason and route the seller to resolve them instead.
+  - Use a CSRF-protected POST for the final deletion; never mutate listing state on a GET or rely on JavaScript confirmation alone.
+  - After deletion, return the seller to the listings view with clear success feedback; preserve explicit errors for missing or unauthorized listings.
+
+- [ ] **33.4. Verify visibility, deletion, and recovery paths**
+  - Add service, repository, and route tests for seller visibility, pending-offer sender visibility, and exclusion of all other students.
+  - Verify offer senders lose the listing visibility exception after their offer is resolved, while sellers retain access.
+  - Verify unlisted books remain unavailable for new offers, including from students with an existing pending offer.
+  - Verify deletion is rejected without changing the listing or any offer while at least one pending offer exists.
+  - Verify deletion succeeds after all pending offers are resolved, removes the listing and associated offers, and cannot be triggered by a non-owner or invalid-CSRF request.
+  - Verify the confirmation and blocked-delete states are understandable and usable with keyboard and narrow/mobile layouts.
+
+### Manual acceptance check
+
+1. As a seller, unlist a book that has a pending offer. Confirm the seller and that offer's sender can still see the book, while another student cannot.
+2. As the offer sender, confirm the unlisted book does not accept a new offer and that no other student's offer details are visible.
+3. Resolve the pending offer and confirm its sender no longer sees the unlisted book; confirm the seller still does.
+4. Attempt to delete a book with pending offers and confirm deletion is blocked with a clear path to the seller offer view.
+5. Resolve all pending offers, start deletion, cancel the confirmation and verify the book remains; confirm permanent deletion and verify the listing and its offer history are removed.
