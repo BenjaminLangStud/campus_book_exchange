@@ -37,6 +37,8 @@ Offers are messages only. The app does not provide replies, email notifications,
 
 From **Offers**, sellers can accept or decline pending offers. Accepting an offer marks the listing sold; declining leaves the listing available. A second status change is not allowed for an already accepted or declined offer.
 
+Use **Sent offers** to view offers submitted by your account. Buyers can see only their own sent offers and can withdraw an offer while it is pending. Accepted, declined, and withdrawn offers retain their status for reference.
+
 ## Unlist a book
 
 On one of your listings, select **Unlist book** and confirm to hide it from other students' browse pages. You can still see and manage it on your own browse page. Select **List book again** to make it publicly visible and allow new offers.

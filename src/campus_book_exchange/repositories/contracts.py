@@ -105,6 +105,15 @@ class OfferRepository(Protocol):
 
     def remove_for_listing(self, listing_id: str) -> int: ...
 
+    def list_sent_by(self, sender_id: str) -> tuple[Offer, ...]: ...
+
+    def withdraw(
+        self,
+        offer_id: str,
+        sender_id: str,
+        updated_at: datetime,
+    ) -> "OfferTransitionStatus": ...
+
     def get(self, offer_id: str) -> Offer | None: ...
 
     def set_status(

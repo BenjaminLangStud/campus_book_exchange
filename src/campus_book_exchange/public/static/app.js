@@ -29,3 +29,11 @@ document.querySelectorAll("[data-confirm-accept]").forEach((form) => {
     }
   });
 });
+
+document.querySelectorAll("[data-confirm-withdraw]").forEach((form) => {
+  form.addEventListener("submit", (event) => {
+    if (!window.confirm("Withdraw this offer?")) {
+      event.preventDefault();
+    }
+  });
+});

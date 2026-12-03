@@ -206,6 +206,52 @@ def test_sqlite_offer_acceptance_persists_status_and_sells_listing(
     assert persisted_listing.sold_at == updated_at
 
 
+def test_sqlite_offer_sent_inbox_and_withdrawal(
+    tmp_path: Path,
+) -> None:
+    _, student_repository, listing_repository, offer_repository = (
+        _create_repositories(tmp_path)
+    )
+    seller = Student("seller-1", "Seller", "seller-hash")
+    buyer = Student("buyer-1", "Buyer", "buyer-hash")
+    student_repository.add(seller)
+    student_repository.add(buyer)
+    listing = BookListing(
+        "listing-1",
+        "Algorithms",
+        "Ada Author",
+        "Good",
+        Decimal("25"),
+        seller.student_id,
+        datetime(2026, 12, 2, tzinfo=timezone.utc),
+    )
+    listing_repository.add(listing)
+    offer = Offer(
+        "offer-1",
+        listing.listing_id,
+        buyer.student_id,
+        "Interested",
+        None,
+        datetime(2026, 12, 2, tzinfo=timezone.utc),
+    )
+    offer_repository.add(offer)
+
+    assert offer_repository.list_sent_by(buyer.student_id) == (offer,)
+    updated_at = datetime(2026, 12, 3, tzinfo=timezone.utc)
+    assert (
+        offer_repository.withdraw(
+            offer.offer_id,
+            buyer.student_id,
+            updated_at,
+        )
+        is OfferTransitionStatus.UPDATED
+    )
+    persisted = offer_repository.get(offer.offer_id)
+    assert persisted is not None
+    assert persisted.status is OfferStatus.WITHDRAWN
+    assert persisted.status_updated_at == updated_at
+
+
 def test_offer_read_state_persists_and_listing_deletion_cascades(
     tmp_path: Path,
 ) -> None:

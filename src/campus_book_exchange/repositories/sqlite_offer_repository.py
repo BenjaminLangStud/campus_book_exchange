@@ -140,6 +140,54 @@ class SQLiteOfferRepository:
             )
         return cursor.rowcount
 
+    def list_sent_by(self, sender_id: str) -> tuple[Offer, ...]:
+        """Return offers submitted by one student."""
+        with self._database.connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM offers WHERE sender_id = ? ORDER BY rowid",
+                (sender_id,),
+            ).fetchall()
+        return tuple(self._offer_from_row(row) for row in rows)
+
+    def withdraw(
+        self,
+        offer_id: str,
+        sender_id: str,
+        updated_at: datetime,
+    ) -> OfferTransitionStatus:
+        """Withdraw a pending offer owned by the sender."""
+        with self._database.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT sender_id, status FROM offers WHERE offer_id = ?",
+                (offer_id,),
+            ).fetchone()
+            if row is None:
+                return OfferTransitionStatus.NOT_FOUND
+            if str(row["sender_id"]) != sender_id:
+                return OfferTransitionStatus.NOT_OWNER
+            if str(row["status"]) != OfferStatus.PENDING.value:
+                return OfferTransitionStatus.INVALID_TRANSITION
+            cursor = connection.execute(
+                """
+                UPDATE offers
+                SET status = ?, status_updated_at = ?
+                WHERE offer_id = ? AND sender_id = ? AND status = ?
+                """,
+                (
+                    OfferStatus.WITHDRAWN.value,
+                    serialize_datetime(updated_at),
+                    offer_id,
+                    sender_id,
+                    OfferStatus.PENDING.value,
+                ),
+            )
+        return (
+            OfferTransitionStatus.UPDATED
+            if cursor.rowcount == 1
+            else OfferTransitionStatus.INVALID_TRANSITION
+        )
+
     def get(self, offer_id: str) -> Offer | None:
         """Return an offer by identifier."""
         with self._database.connection() as connection:

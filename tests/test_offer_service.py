@@ -276,3 +276,30 @@ def test_seller_decline_and_non_owner_actions_are_enforced(
     declined = offer_service.decline_offer(offer.offer_id, "seller-1")
     assert declined.status is OfferStatus.DECLINED
     assert listing.status is BookStatus.AVAILABLE
+
+
+def test_buyer_can_list_and_withdraw_sent_offer(
+    offer_services: tuple[ListingService, OfferService, InMemoryOfferRepository],
+) -> None:
+    listing_service, offer_service, _ = offer_services
+    listing = listing_service.create_listing(
+        "Book",
+        "Author",
+        "Good",
+        "25.00",
+        "seller-1",
+    )
+    offer = offer_service.create_offer(
+        listing.listing_id,
+        "buyer-1",
+        "I would like to buy this.",
+    )
+
+    sent_offers = offer_service.list_sent_offers("buyer-1")
+    assert sent_offers == (offer,)
+    assert offer_service.list_sent_offers("buyer-2") == ()
+
+    withdrawn = offer_service.withdraw_offer(offer.offer_id, "buyer-1")
+    assert withdrawn.status is OfferStatus.WITHDRAWN
+    with pytest.raises(OfferStatusTransitionError):
+        offer_service.withdraw_offer(offer.offer_id, "buyer-1")

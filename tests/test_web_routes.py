@@ -641,6 +641,42 @@ def _get_buyer_id(
     return student_id
 
 
+def test_buyer_can_view_and_withdraw_sent_offer(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Buyer inbox book",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "20",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+    client.post("/logout")
+    _register_and_login(client, "buyer")
+    buyer_id = _get_buyer_id(client, services)
+    offer = services.offer_service.create_offer(
+        listing.listing_id,
+        buyer_id,
+        "Interested",
+    )
+
+    sent_page = client.get("/offers/sent")
+    assert sent_page.status_code == 200
+    assert b"Buyer inbox book" in sent_page.data
+    assert b"Withdraw offer" in sent_page.data
+
+    withdrawn = client.post(f"/offers/{offer.offer_id}/withdraw")
+    assert withdrawn.status_code == 302
+    persisted = services.offer_repository.get(offer.offer_id)
+    assert persisted is not None
+    assert persisted.status is OfferStatus.WITHDRAWN
+
+
 def test_browse_filters_and_pagination_are_rendered(
     client: FlaskClient,
     services: ApplicationServices,

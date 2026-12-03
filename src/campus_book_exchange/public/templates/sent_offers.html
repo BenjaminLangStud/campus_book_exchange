@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Sent offers | Campus Book Exchange{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">Buyer inbox</p>
+      <h1>Offers sent</h1>
+      <p class="intro">Track the offers you have sent to sellers.</p>
+    </div>
+  </section>
+
+  {% if offers %}
+    <section class="offer-list" aria-label="Sent offers">
+      {% for offer, listing in offers %}
+        <article class="offer-card">
+          <h2><span class="offer-label">Message</span>{{ offer.message_text }}</h2>
+          <p class="offer-meta">
+            About <strong>{{ listing.title if listing else "a book listing" }}</strong>
+          </p>
+          {% if offer.proposed_price is not none %}
+            <p class="offer-price">Proposed price: €{{ "%.2f"|format(offer.proposed_price) }}</p>
+          {% endif %}
+          <p class="offer-status">Status: <strong>{{ offer.status.value|title }}</strong></p>
+          <time datetime="{{ offer.created_at.isoformat() }}">{{ offer.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</time>
+          {% if offer.status.value == "pending" %}
+            <div class="listing-actions">
+              <form action="{{ url_for('web.withdraw_offer', offer_id=offer.offer_id) }}" method="post" data-confirm-withdraw>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <button class="button button-secondary" type="submit">Withdraw offer</button>
+              </form>
+            </div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="empty-state">
+      <h2>No sent offers yet</h2>
+      <p>Offers you send to sellers will appear here.</p>
+      <a class="button" href="{{ url_for('web.list_books') }}">Browse books</a>
+    </section>
+  {% endif %}
+{% endblock %}

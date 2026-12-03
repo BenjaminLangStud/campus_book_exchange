@@ -82,6 +82,37 @@ class InMemoryOfferRepository:
             del self._offers[offer_id]
         return len(offer_ids)
 
+    def list_sent_by(self, sender_id: str) -> tuple[Offer, ...]:
+        """Return offers submitted by one student."""
+        with self._lock:
+            return tuple(
+                offer
+                for offer in self._offers.values()
+                if offer.sender_id == sender_id
+            )
+
+    def withdraw(
+        self,
+        offer_id: str,
+        sender_id: str,
+        updated_at: datetime,
+    ) -> OfferTransitionStatus:
+        """Withdraw a pending offer owned by the sender."""
+        with self._lock:
+            offer = self._offers.get(offer_id)
+            if offer is None:
+                return OfferTransitionStatus.NOT_FOUND
+            if offer.sender_id != sender_id:
+                return OfferTransitionStatus.NOT_OWNER
+            if offer.status is not OfferStatus.PENDING:
+                return OfferTransitionStatus.INVALID_TRANSITION
+            self._offers[offer_id] = replace(
+                offer,
+                status=OfferStatus.WITHDRAWN,
+                status_updated_at=updated_at,
+            )
+            return OfferTransitionStatus.UPDATED
+
     def get(self, offer_id: str) -> Offer | None:
         """Return an offer by identifier."""
         with self._lock:

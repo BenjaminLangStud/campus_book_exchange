@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS offers (
     is_read INTEGER NOT NULL
         CHECK (is_read IN (0, 1)),
     status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'accepted', 'declined')),
+        CHECK (status IN ('pending', 'accepted', 'declined', 'withdrawn')),
     status_updated_at TEXT
 );
 

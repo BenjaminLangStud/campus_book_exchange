@@ -21,6 +21,7 @@
               <span class="offer-count" aria-label="{{ unread_offer_count }} unread {% if unread_offer_count == 1 %}offer{% else %}offers{% endif %}">{{ unread_offer_count }}</span>
             {% endif %}
           </a>
+          <a href="{{ url_for('web.sent_offers') }}" {% if request.endpoint == 'web.sent_offers' %}aria-current="page"{% endif %}>Sent offers</a>
           <span class="nav-user">{{ current_student.username }}</span>
           <form class="inline-form" action="{{ url_for('web.logout') }}" method="post">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">

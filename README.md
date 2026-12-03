@@ -35,6 +35,8 @@ Listing owners can edit title, author, condition, and asking price or permanentl
 
 The browse page supports title/author search, status and condition filters, price-range filters, sorting, and paginated results. Unlisted listings remain visible only to their owner.
 
+Signed-in students can manage received offers through **Offers** and track their own pending, accepted, declined, or withdrawn offers through **Sent offers**.
+
 Set `CAMPUS_BOOK_EXCHANGE_SECRET_KEY` to a secure secret so signed-in sessions remain valid across restarts. If it is unset, the app generates a key for the current process.
 
 Student usernames may contain 2–32 characters, and passwords must contain 2–128 characters. Offer messages are limited to 2,000 characters. Asking and proposed prices must be positive, no greater than €999,999.99, and use no more than two decimal places.

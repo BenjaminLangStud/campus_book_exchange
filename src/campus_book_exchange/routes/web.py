@@ -436,6 +436,46 @@ def decline_offer(offer_id: str) -> RouteResponse:
     return redirect(url_for("web.received_offers"))
 
 
+@web.get("/offers/sent")
+def sent_offers() -> RouteResponse:
+    """Show offers submitted by the authenticated student."""
+    student = _require_student()
+    if student is None:
+        return redirect(url_for("web.login"))
+
+    services = _services()
+    offers = services.offer_service.list_sent_offers(student.student_id)
+    offers_with_listings = [
+        (
+            offer,
+            services.listing_service.get_listing(offer.listing_id),
+        )
+        for offer in offers
+    ]
+    return render_template("sent_offers.html", offers=offers_with_listings)
+
+
+@web.post("/offers/<offer_id>/withdraw")
+def withdraw_offer(offer_id: str) -> RouteResponse:
+    """Withdraw a pending offer when requested by the sender."""
+    student = _require_student()
+    if student is None:
+        return redirect(url_for("web.login"))
+    try:
+        _services().offer_service.withdraw_offer(
+            offer_id,
+            student.student_id,
+        )
+    except OfferNotFoundError as error:
+        return render_template("error.html", message=str(error)), 404
+    except OfferOwnershipError as error:
+        return render_template("error.html", message=str(error)), 403
+    except OfferStatusTransitionError as error:
+        return render_template("error.html", message=str(error)), 409
+    flash("Your offer was withdrawn.", "success")
+    return redirect(url_for("web.sent_offers"))
+
+
 @web.post("/books/<listing_id>/visibility")
 def update_listing_visibility(listing_id: str) -> RouteResponse:
     """List or unlist a book when requested by its owner."""

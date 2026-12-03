@@ -128,6 +128,35 @@ class OfferService:
             OfferStatus.DECLINED,
         )
 
+    def list_sent_offers(self, sender_id: str) -> tuple[Offer, ...]:
+        """Return offers submitted by the authenticated student."""
+        clean_sender_id = self._required_text(sender_id, "Sender")
+        offers = self._offer_repository.list_sent_by(clean_sender_id)
+        return tuple(sorted(offers, key=lambda offer: offer.created_at, reverse=True))
+
+    def withdraw_offer(self, offer_id: str, sender_id: str) -> Offer:
+        """Withdraw a pending offer owned by the sender."""
+        clean_sender_id = self._required_text(sender_id, "Sender")
+        transition = self._offer_repository.withdraw(
+            offer_id,
+            clean_sender_id,
+            self._now(),
+        )
+        if transition is OfferTransitionStatus.NOT_FOUND:
+            raise OfferNotFoundError("The requested offer was not found.")
+        if transition is OfferTransitionStatus.NOT_OWNER:
+            raise OfferOwnershipError(
+                "Only the student who sent this offer can withdraw it."
+            )
+        if transition is OfferTransitionStatus.INVALID_TRANSITION:
+            raise OfferStatusTransitionError(
+                "This offer is no longer pending."
+            )
+        offer = self._offer_repository.get(offer_id)
+        if offer is None:
+            raise OfferNotFoundError("The requested offer was not found.")
+        return offer
+
     def _set_offer_status(
         self,
         offer_id: str,

@@ -483,25 +483,25 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
   - Prevent accepting an offer when the listing is already sold or unlisted.
   - On accepted offer state, mark the listing sold with one explicit timestamp and preserve the existing expiry lifecycle.
 
-- [ ] **32.3. Add a buyer inbox**
+- [x] **32.3. Add a buyer inbox**
   - Add a route or tab showing offers sent by the authenticated buyer.
   - Display listing title, proposed price, message, status, and timestamps.
   - Allow a buyer to view their own sent offers but not other buyers' offers.
   - Add a buyer-only withdraw action for pending offers.
 
-- [ ] **32.4. Improve seller inbox behavior**
+- [x] **32.4. Improve seller inbox behavior**
   - Display pending, accepted, declined, and withdrawn offers with clear status labels.
   - Keep the unread count limited to unread incoming offers.
   - Separate read state from offer lifecycle status.
   - Mark only the offers visible to the seller as read.
 
-- [ ] **32.5. Define privacy and cleanup behavior**
+- [x] **32.5. Define privacy and cleanup behavior**
   - Keep offer details visible only to the sender and listing owner.
   - Remove offers permanently when their listing is deleted or expires.
   - Avoid exposing offer IDs or listing state through public browse routes.
   - Do not send email or payment notifications; record only in-app state.
 
-- [ ] **32.6. Update UI and documentation**
+- [x] **32.6. Update UI and documentation**
   - Add buyer/seller offer navigation and status labels to the compact interface.
   - Provide clear confirmation for accept, decline, withdraw, and consequential listing changes.
   - Update the user guide with the offer lifecycle and explain that this remains a message/coordination workflow, not payment processing.
