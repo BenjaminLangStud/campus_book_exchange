@@ -23,6 +23,21 @@ class SQLiteDatabase:
                 .read_text(encoding="utf-8")
             )
             connection.executescript(schema_sql)
+            offer_columns = {
+                str(row["name"])
+                for row in connection.execute("PRAGMA table_info(offers)").fetchall()
+            }
+            if "status" not in offer_columns:
+                connection.execute(
+                    """
+                    ALTER TABLE offers
+                    ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'
+                    """
+                )
+            if "status_updated_at" not in offer_columns:
+                connection.execute(
+                    "ALTER TABLE offers ADD COLUMN status_updated_at TEXT"
+                )
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:

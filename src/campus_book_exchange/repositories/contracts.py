@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
-from campus_book_exchange.models import BookListing, Offer, Student
+from campus_book_exchange.models import BookListing, Offer, OfferStatus, Student
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +105,16 @@ class OfferRepository(Protocol):
 
     def remove_for_listing(self, listing_id: str) -> int: ...
 
+    def get(self, offer_id: str) -> Offer | None: ...
+
+    def set_status(
+        self,
+        offer_id: str,
+        seller_id: str,
+        status: "OfferStatus",
+        updated_at: datetime,
+    ) -> "OfferTransitionStatus": ...
+
 
 class OfferCreationStatus(str, Enum):
     """Outcome of an atomic offer creation attempt."""
@@ -113,6 +123,16 @@ class OfferCreationStatus(str, Enum):
     LISTING_NOT_FOUND = "listing_not_found"
     SELF_SUBMISSION = "self_submission"
     UNAVAILABLE = "unavailable"
+
+
+class OfferTransitionStatus(str, Enum):
+    """Outcome of an owner-authorized offer state transition."""
+
+    UPDATED = "updated"
+    NOT_FOUND = "not_found"
+    NOT_OWNER = "not_owner"
+    INVALID_TRANSITION = "invalid_transition"
+    LISTING_UNAVAILABLE = "listing_unavailable"
 
 
 class ListingTransitionStatus(str, Enum):

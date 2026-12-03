@@ -3,9 +3,11 @@
 import sqlite3
 from decimal import Decimal
 
-from campus_book_exchange.models import Offer
+from datetime import datetime
 
-from .contracts import OfferCreationStatus
+from campus_book_exchange.models import Offer, OfferStatus
+
+from .contracts import OfferCreationStatus, OfferTransitionStatus
 from .sqlite_database import SQLiteDatabase
 from .sqlite_utils import deserialize_datetime, serialize_datetime
 
@@ -24,8 +26,9 @@ class SQLiteOfferRepository:
                     """
                     INSERT INTO offers (
                         offer_id, listing_id, sender_id, message_text,
-                        proposed_price, created_at, is_read
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        proposed_price, created_at, is_read, status,
+                        status_updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         offer.offer_id,
@@ -39,6 +42,12 @@ class SQLiteOfferRepository:
                         ),
                         serialize_datetime(offer.created_at),
                         int(offer.is_read),
+                        offer.status.value,
+                        (
+                            serialize_datetime(offer.status_updated_at)
+                            if offer.status_updated_at is not None
+                            else None
+                        ),
                     ),
                 )
         except sqlite3.IntegrityError as error:
@@ -72,8 +81,9 @@ class SQLiteOfferRepository:
                     """
                     INSERT INTO offers (
                         offer_id, listing_id, sender_id, message_text,
-                        proposed_price, created_at, is_read
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        proposed_price, created_at, is_read, status,
+                        status_updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         offer.offer_id,
@@ -87,6 +97,12 @@ class SQLiteOfferRepository:
                         ),
                         serialize_datetime(offer.created_at),
                         int(offer.is_read),
+                        offer.status.value,
+                        (
+                            serialize_datetime(offer.status_updated_at)
+                            if offer.status_updated_at is not None
+                            else None
+                        ),
                     ),
                 )
                 return OfferCreationStatus.CREATED
@@ -124,9 +140,93 @@ class SQLiteOfferRepository:
             )
         return cursor.rowcount
 
+    def get(self, offer_id: str) -> Offer | None:
+        """Return an offer by identifier."""
+        with self._database.connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM offers WHERE offer_id = ?",
+                (offer_id,),
+            ).fetchone()
+        return self._offer_from_row(row) if row is not None else None
+
+    def set_status(
+        self,
+        offer_id: str,
+        seller_id: str,
+        status: OfferStatus,
+        updated_at: datetime,
+    ) -> OfferTransitionStatus:
+        """Atomically transition an offer and, for acceptance, sell its listing."""
+        with self._database.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """
+                SELECT o.status, o.listing_id,
+                       b.seller_id, b.status AS listing_status,
+                       b.is_listed
+                FROM offers o
+                JOIN book_listings b ON b.listing_id = o.listing_id
+                WHERE o.offer_id = ?
+                """,
+                (offer_id,),
+            ).fetchone()
+            if row is None:
+                return OfferTransitionStatus.NOT_FOUND
+            if str(row["seller_id"]) != seller_id:
+                return OfferTransitionStatus.NOT_OWNER
+            if str(row["status"]) != OfferStatus.PENDING.value:
+                return OfferTransitionStatus.INVALID_TRANSITION
+            if status is OfferStatus.ACCEPTED:
+                if str(row["listing_status"]) != "available" or not bool(row["is_listed"]):
+                    return OfferTransitionStatus.LISTING_UNAVAILABLE
+                listing_update = connection.execute(
+                    """
+                    UPDATE book_listings
+                    SET status = 'sold', sold_at = ?
+                    WHERE listing_id = ? AND seller_id = ?
+                      AND status = 'available' AND is_listed = 1
+                    """,
+                    (
+                        serialize_datetime(updated_at),
+                        str(row["listing_id"]),
+                        seller_id,
+                    ),
+                )
+                if listing_update.rowcount != 1:
+                    return OfferTransitionStatus.LISTING_UNAVAILABLE
+            elif status is not OfferStatus.DECLINED:
+                return OfferTransitionStatus.INVALID_TRANSITION
+
+            cursor = connection.execute(
+                """
+                UPDATE offers
+                SET status = ?, status_updated_at = ?
+                WHERE offer_id = ? AND status = ?
+                """,
+                (
+                    status.value,
+                    serialize_datetime(updated_at),
+                    offer_id,
+                    OfferStatus.PENDING.value,
+                ),
+            )
+            if cursor.rowcount != 1:
+                return OfferTransitionStatus.INVALID_TRANSITION
+        return OfferTransitionStatus.UPDATED
+
     @staticmethod
     def _offer_from_row(row: sqlite3.Row) -> Offer:
         proposed_price = row["proposed_price"]
+        status_value = (
+            str(row["status"])
+            if "status" in row.keys()
+            else OfferStatus.PENDING.value
+        )
+        status_updated_at = (
+            row["status_updated_at"]
+            if "status_updated_at" in row.keys()
+            else None
+        )
         return Offer(
             offer_id=str(row["offer_id"]),
             listing_id=str(row["listing_id"]),
@@ -137,4 +237,10 @@ class SQLiteOfferRepository:
             ),
             created_at=deserialize_datetime(str(row["created_at"])),
             is_read=bool(row["is_read"]),
+            status=OfferStatus(status_value),
+            status_updated_at=(
+                deserialize_datetime(str(status_updated_at))
+                if status_updated_at is not None
+                else None
+            ),
         )

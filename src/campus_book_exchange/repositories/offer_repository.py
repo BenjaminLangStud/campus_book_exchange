@@ -3,10 +3,16 @@
 from dataclasses import replace
 from threading import RLock
 
-from campus_book_exchange.models import Offer
+from campus_book_exchange.models import Offer, OfferStatus
 from campus_book_exchange.models import BookStatus
+from datetime import datetime
 
-from .contracts import BookListingRepository, OfferCreationStatus
+from .contracts import (
+    BookListingRepository,
+    ListingTransitionStatus,
+    OfferCreationStatus,
+    OfferTransitionStatus,
+)
 
 
 class InMemoryOfferRepository:
@@ -75,3 +81,48 @@ class InMemoryOfferRepository:
         for offer_id in offer_ids:
             del self._offers[offer_id]
         return len(offer_ids)
+
+    def get(self, offer_id: str) -> Offer | None:
+        """Return an offer by identifier."""
+        with self._lock:
+            return self._offers.get(offer_id)
+
+    def set_status(
+        self,
+        offer_id: str,
+        seller_id: str,
+        status: OfferStatus,
+        updated_at: datetime,
+    ) -> OfferTransitionStatus:
+        """Atomically update an offer state and, for acceptance, its listing."""
+        with self._lock:
+            offer = self._offers.get(offer_id)
+            if offer is None:
+                return OfferTransitionStatus.NOT_FOUND
+            if self._listing_repository is None:
+                return OfferTransitionStatus.LISTING_UNAVAILABLE
+            listing = self._listing_repository.get(offer.listing_id)
+            if listing is None:
+                return OfferTransitionStatus.NOT_FOUND
+            if listing.seller_id != seller_id:
+                return OfferTransitionStatus.NOT_OWNER
+            if offer.status is not OfferStatus.PENDING:
+                return OfferTransitionStatus.INVALID_TRANSITION
+            if status is OfferStatus.ACCEPTED:
+                if listing.status is not BookStatus.AVAILABLE or not listing.is_listed:
+                    return OfferTransitionStatus.LISTING_UNAVAILABLE
+                transition = self._listing_repository.mark_sold(
+                    listing.listing_id,
+                    seller_id,
+                    updated_at,
+                )
+                if transition is not ListingTransitionStatus.UPDATED:
+                    return OfferTransitionStatus.LISTING_UNAVAILABLE
+            elif status is not OfferStatus.DECLINED:
+                return OfferTransitionStatus.INVALID_TRANSITION
+            self._offers[offer_id] = replace(
+                offer,
+                status=status,
+                status_updated_at=updated_at,
+            )
+            return OfferTransitionStatus.UPDATED

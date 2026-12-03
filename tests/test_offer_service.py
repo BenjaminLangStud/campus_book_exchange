@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from campus_book_exchange.models import BookStatus
+from campus_book_exchange.models import BookStatus, OfferStatus
 from campus_book_exchange.repositories import (
     InMemoryBookListingRepository,
     InMemoryOfferRepository,
@@ -12,6 +12,8 @@ from campus_book_exchange.repositories import (
 from campus_book_exchange.services import (
     InvalidOfferError,
     OfferListingUnavailableError,
+    OfferOwnershipError,
+    OfferStatusTransitionError,
     OfferSelfSubmissionError,
     OfferService,
 )
@@ -220,3 +222,57 @@ def test_seller_unread_count_is_cleared_after_inbox_is_opened(
     assert offer_service.mark_received_as_read("seller-1") == 1
     assert offer_service.unread_received_count("seller-1") == 0
     assert offer_service.unread_for_listing(listing.listing_id, "seller-1") == 0
+
+
+def test_seller_accepts_offer_and_listing_becomes_sold(
+    clock: MutableClock,
+    offer_services: tuple[ListingService, OfferService, InMemoryOfferRepository],
+) -> None:
+    listing_service, offer_service, _ = offer_services
+    listing = listing_service.create_listing(
+        "Book",
+        "Author",
+        "Good",
+        "25.00",
+        "seller-1",
+    )
+    offer = offer_service.create_offer(
+        listing.listing_id,
+        "buyer-1",
+        "I would like to buy this.",
+    )
+
+    accepted = offer_service.accept_offer(offer.offer_id, "seller-1")
+
+    assert accepted.status is OfferStatus.ACCEPTED
+    assert accepted.status_updated_at == clock.current_time
+    assert listing.status is BookStatus.SOLD
+    assert listing.sold_at == clock.current_time
+
+    with pytest.raises(OfferStatusTransitionError):
+        offer_service.decline_offer(offer.offer_id, "seller-1")
+
+
+def test_seller_decline_and_non_owner_actions_are_enforced(
+    offer_services: tuple[ListingService, OfferService, InMemoryOfferRepository],
+) -> None:
+    listing_service, offer_service, _ = offer_services
+    listing = listing_service.create_listing(
+        "Book",
+        "Author",
+        "Good",
+        "25.00",
+        "seller-1",
+    )
+    offer = offer_service.create_offer(
+        listing.listing_id,
+        "buyer-1",
+        "I would like to buy this.",
+    )
+
+    with pytest.raises(OfferOwnershipError):
+        offer_service.accept_offer(offer.offer_id, "another-seller")
+
+    declined = offer_service.decline_offer(offer.offer_id, "seller-1")
+    assert declined.status is OfferStatus.DECLINED
+    assert listing.status is BookStatus.AVAILABLE

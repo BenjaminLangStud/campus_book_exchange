@@ -7,10 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from campus_book_exchange.models import BookListing, BookStatus, Offer, Student
+from campus_book_exchange.models import (
+    BookListing,
+    BookStatus,
+    Offer,
+    OfferStatus,
+    Student,
+)
 from campus_book_exchange.repositories import (
     ListingQuery,
     OfferCreationStatus,
+    OfferTransitionStatus,
     SQLiteBookListingRepository,
     SQLiteDatabase,
     SQLiteOfferRepository,
@@ -147,6 +154,56 @@ def test_student_usernames_remain_case_insensitively_unique(
 
     assert student_repository.get_by_id("student-2") is None
     assert student_repository.get_by_username("straße") == student
+
+
+def test_sqlite_offer_acceptance_persists_status_and_sells_listing(
+    tmp_path: Path,
+) -> None:
+    _, student_repository, listing_repository, offer_repository = (
+        _create_repositories(tmp_path)
+    )
+    seller = Student("seller-1", "Seller", "seller-hash")
+    buyer = Student("buyer-1", "Buyer", "buyer-hash")
+    student_repository.add(seller)
+    student_repository.add(buyer)
+    listing = BookListing(
+        "listing-1",
+        "Algorithms",
+        "Ada Author",
+        "Good",
+        Decimal("25"),
+        seller.student_id,
+        datetime(2026, 12, 2, tzinfo=timezone.utc),
+    )
+    listing_repository.add(listing)
+    offer = Offer(
+        "offer-1",
+        listing.listing_id,
+        buyer.student_id,
+        "Interested",
+        None,
+        datetime(2026, 12, 2, tzinfo=timezone.utc),
+    )
+    offer_repository.add(offer)
+    updated_at = datetime(2026, 12, 3, tzinfo=timezone.utc)
+
+    assert (
+        offer_repository.set_status(
+            offer.offer_id,
+            seller.student_id,
+            OfferStatus.ACCEPTED,
+            updated_at,
+        )
+        is OfferTransitionStatus.UPDATED
+    )
+    persisted_offer = offer_repository.get(offer.offer_id)
+    persisted_listing = listing_repository.get(listing.listing_id)
+    assert persisted_offer is not None
+    assert persisted_offer.status is OfferStatus.ACCEPTED
+    assert persisted_offer.status_updated_at == updated_at
+    assert persisted_listing is not None
+    assert persisted_listing.status is BookStatus.SOLD
+    assert persisted_listing.sold_at == updated_at
 
 
 def test_offer_read_state_persists_and_listing_deletion_cascades(

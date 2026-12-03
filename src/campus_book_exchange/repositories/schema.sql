@@ -33,7 +33,10 @@ CREATE TABLE IF NOT EXISTS offers (
     proposed_price TEXT,
     created_at TEXT NOT NULL,
     is_read INTEGER NOT NULL
-        CHECK (is_read IN (0, 1))
+        CHECK (is_read IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'declined')),
+    status_updated_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS offers_listing_id_idx

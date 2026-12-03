@@ -470,13 +470,13 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
 
 **Goal:** Provide an understandable offer state for both buyers and sellers while keeping offer content private.
 
-- [ ] **32.1. Extend the offer domain model**
+- [x] **32.1. Extend the offer domain model**
   - Add an explicit offer status such as pending, accepted, declined, withdrawn, or cancelled.
   - Persist status changes and timestamps for status updates.
   - Decide whether a buyer may withdraw a pending offer and implement it as an owner-only action.
   - Decide whether accepting one offer automatically declines other pending offers; the initial implementation should leave this explicit and testable.
 
-- [ ] **32.2. Add seller offer actions**
+- [x] **32.2. Add seller offer actions**
   - Add owner-only accept, decline, and optionally counter actions.
   - Preserve listing ownership and offer/listing association checks.
   - Prevent status changes on expired or deleted listings.

@@ -11,6 +11,9 @@ from .listing_service import (
 )
 from .offer_service import (
     InvalidOfferError,
+    OfferNotFoundError,
+    OfferOwnershipError,
+    OfferStatusTransitionError,
     OfferListingUnavailableError,
     OfferSelfSubmissionError,
     OfferService,
@@ -33,6 +36,9 @@ __all__ = [
     "ListingOwnershipError",
     "ListingService",
     "InvalidOfferError",
+    "OfferNotFoundError",
+    "OfferOwnershipError",
+    "OfferStatusTransitionError",
     "OfferListingUnavailableError",
     "OfferSelfSubmissionError",
     "OfferService",

@@ -9,8 +9,10 @@ from campus_book_exchange.models import BookListing, BookStatus, Offer
 from campus_book_exchange.repositories import (
     BookListingRepository,
     OfferCreationStatus,
+    OfferTransitionStatus,
     OfferRepository,
 )
+from campus_book_exchange.models import OfferStatus
 from campus_book_exchange.validation import (
     InvalidMonetaryValue,
     MAX_MONEY,
@@ -32,6 +34,18 @@ class OfferListingUnavailableError(ValueError):
 
 class OfferSelfSubmissionError(PermissionError):
     """Raised when a seller attempts to offer on their own listing."""
+
+
+class OfferNotFoundError(LookupError):
+    """Raised when an offer does not exist."""
+
+
+class OfferOwnershipError(PermissionError):
+    """Raised when a student attempts to manage another seller's offer."""
+
+
+class OfferStatusTransitionError(ValueError):
+    """Raised when an offer state transition is invalid."""
 
 
 class OfferService:
@@ -96,6 +110,54 @@ class OfferService:
             )
         if status is not OfferCreationStatus.CREATED:
             raise RuntimeError("The offer repository returned an unknown status.")
+        return offer
+
+    def accept_offer(self, offer_id: str, seller_id: str) -> Offer:
+        """Accept a pending offer and mark its listing sold atomically."""
+        return self._set_offer_status(
+            offer_id,
+            seller_id,
+            OfferStatus.ACCEPTED,
+        )
+
+    def decline_offer(self, offer_id: str, seller_id: str) -> Offer:
+        """Decline a pending offer."""
+        return self._set_offer_status(
+            offer_id,
+            seller_id,
+            OfferStatus.DECLINED,
+        )
+
+    def _set_offer_status(
+        self,
+        offer_id: str,
+        seller_id: str,
+        status: OfferStatus,
+    ) -> Offer:
+        clean_seller_id = self._required_text(seller_id, "Seller")
+        transition = self._offer_repository.set_status(
+            offer_id,
+            clean_seller_id,
+            status,
+            self._now(),
+        )
+        if transition is OfferTransitionStatus.NOT_FOUND:
+            raise OfferNotFoundError("The requested offer was not found.")
+        if transition is OfferTransitionStatus.NOT_OWNER:
+            raise OfferOwnershipError(
+                "Only the listing seller can change this offer."
+            )
+        if transition is OfferTransitionStatus.INVALID_TRANSITION:
+            raise OfferStatusTransitionError(
+                "This offer is no longer pending."
+            )
+        if transition is OfferTransitionStatus.LISTING_UNAVAILABLE:
+            raise OfferListingUnavailableError(
+                "This book is no longer accepting offers."
+            )
+        offer = self._offer_repository.get(offer_id)
+        if offer is None:
+            raise OfferNotFoundError("The requested offer was not found.")
         return offer
 
     def list_received_offers(self, seller_id: str) -> tuple[Offer, ...]:

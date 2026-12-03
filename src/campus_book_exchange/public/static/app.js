@@ -21,3 +21,11 @@ document.querySelectorAll("[data-confirm-delete]").forEach((form) => {
     }
   });
 });
+
+document.querySelectorAll("[data-confirm-accept]").forEach((form) => {
+  form.addEventListener("submit", (event) => {
+    if (!window.confirm("Accept this offer and mark the book as sold?")) {
+      event.preventDefault();
+    }
+  });
+});

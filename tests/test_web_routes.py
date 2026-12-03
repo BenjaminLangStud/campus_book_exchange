@@ -8,7 +8,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 from campus_book_exchange.app import create_app
-from campus_book_exchange.models import BookStatus, Offer
+from campus_book_exchange.models import BookStatus, Offer, OfferStatus
 from campus_book_exchange.services import ApplicationServices
 from campus_book_exchange.services.listing_service import (
     MAX_AUTHOR_LENGTH,
@@ -592,6 +592,53 @@ def test_expired_sold_listings_are_removed_on_next_request(
     assert services.listing_service.get_listing(sold_listing.listing_id) is None
     assert services.listing_service.get_listing(unsold_listing.listing_id) is not None
     assert services.offer_repository.list_for_listing(sold_listing.listing_id) == ()
+
+
+def test_seller_can_accept_or_decline_offer(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Offer lifecycle",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "30",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+    client.post("/logout")
+    _register_and_login(client, "buyer")
+    offer = services.offer_service.create_offer(
+        listing.listing_id,
+        _get_buyer_id(client, services),
+        "Interested",
+    )
+
+    client.post("/logout")
+    _login(client, "seller")
+    inbox = client.get("/offers")
+    assert b"Accept offer" in inbox.data
+    accepted = client.post(f"/offers/{offer.offer_id}/accept")
+    assert accepted.status_code == 302
+    persisted_offer = services.offer_repository.get(offer.offer_id)
+    assert persisted_offer is not None
+    assert persisted_offer.status is OfferStatus.ACCEPTED
+    persisted_listing = services.listing_service.get_listing(listing.listing_id)
+    assert persisted_listing is not None
+    assert persisted_listing.status is BookStatus.SOLD
+
+
+def _get_buyer_id(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> str:
+    with client.session_transaction() as browser_session:
+        student_id = browser_session["student_id"]
+    assert isinstance(student_id, str)
+    return student_id
 
 
 def test_browse_filters_and_pagination_are_rendered(

@@ -28,7 +28,10 @@ from campus_book_exchange.services import (
     ListingNotFoundError,
     ListingOwnershipError,
     OfferListingUnavailableError,
+    OfferNotFoundError,
+    OfferOwnershipError,
     OfferSelfSubmissionError,
+    OfferStatusTransitionError,
     StudentAlreadyExistsError,
 )
 from campus_book_exchange.services.listing_service import (
@@ -393,6 +396,44 @@ def received_offers() -> RouteResponse:
         for offer in offers
     ]
     return render_template("offers.html", offers=offers_with_senders)
+
+
+@web.post("/offers/<offer_id>/accept")
+def accept_offer(offer_id: str) -> RouteResponse:
+    """Accept a pending offer when requested by the listing seller."""
+    student = _require_student()
+    if student is None:
+        return redirect(url_for("web.login"))
+    try:
+        _services().offer_service.accept_offer(offer_id, student.student_id)
+    except OfferNotFoundError as error:
+        return render_template("error.html", message=str(error)), 404
+    except OfferOwnershipError as error:
+        return render_template("error.html", message=str(error)), 403
+    except OfferStatusTransitionError as error:
+        return render_template("error.html", message=str(error)), 409
+    except OfferListingUnavailableError as error:
+        return render_template("error.html", message=str(error)), 409
+    flash("The offer was accepted and the book was marked sold.", "success")
+    return redirect(url_for("web.received_offers"))
+
+
+@web.post("/offers/<offer_id>/decline")
+def decline_offer(offer_id: str) -> RouteResponse:
+    """Decline a pending offer when requested by the listing seller."""
+    student = _require_student()
+    if student is None:
+        return redirect(url_for("web.login"))
+    try:
+        _services().offer_service.decline_offer(offer_id, student.student_id)
+    except OfferNotFoundError as error:
+        return render_template("error.html", message=str(error)), 404
+    except OfferOwnershipError as error:
+        return render_template("error.html", message=str(error)), 403
+    except OfferStatusTransitionError as error:
+        return render_template("error.html", message=str(error)), 409
+    flash("The offer was declined.", "success")
+    return redirect(url_for("web.received_offers"))
 
 
 @web.post("/books/<listing_id>/visibility")

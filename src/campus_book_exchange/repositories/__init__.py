@@ -7,6 +7,7 @@ from .contracts import (
     ListingQuery,
     ListingPage,
     OfferCreationStatus,
+    OfferTransitionStatus,
     OfferRepository,
     StudentRepository,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "InMemoryStudentRepository",
     "OfferRepository",
     "OfferCreationStatus",
+    "OfferTransitionStatus",
     "ListingTransitionStatus",
     "ListingQuery",
     "ListingPage",
