@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from uuid import uuid4
 
 from campus_book_exchange.models import BookListing, BookStatus, Offer
@@ -10,8 +10,15 @@ from campus_book_exchange.repositories import (
     BookListingRepository,
     OfferRepository,
 )
+from campus_book_exchange.validation import (
+    InvalidMonetaryValue,
+    MAX_MONEY,
+    normalize_positive_money,
+)
 
 from .listing_service import ListingNotFoundError
+
+MAX_MESSAGE_LENGTH = 2000
 
 
 class InvalidOfferError(ValueError):
@@ -61,7 +68,11 @@ class OfferService:
     ) -> Offer:
         """Validate and store an offer from a student on an eligible listing."""
         clean_sender_id = self._required_text(sender_id, "Sender")
-        clean_message = self._required_text(message_text, "Message")
+        clean_message = self._required_text(
+            message_text,
+            "Message",
+            MAX_MESSAGE_LENGTH,
+        )
         price = self._parse_optional_price(proposed_price)
         listing = self.get_offer_target(listing_id, clean_sender_id)
 
@@ -114,26 +125,35 @@ class OfferService:
         )
 
     @staticmethod
-    def _required_text(value: str, field_name: str) -> str:
+    def _required_text(
+        value: str,
+        field_name: str,
+        max_length: int | None = None,
+    ) -> str:
         if not isinstance(value, str) or not value.strip():
             raise InvalidOfferError(f"{field_name} is required.")
-        return value.strip()
+        clean_value = value.strip()
+        if max_length is not None and len(clean_value) > max_length:
+            raise InvalidOfferError(
+                f"{field_name} must be {max_length:,} characters or fewer."
+            )
+        return clean_value
 
     @staticmethod
     def _parse_optional_price(value: Decimal | str | None) -> Decimal | None:
         if value is None or value == "":
             return None
-        if not isinstance(value, (Decimal, str)):
-            raise InvalidOfferError("Proposed price must be a valid positive amount.")
         try:
-            price = value if isinstance(value, Decimal) else Decimal(value)
-        except (InvalidOperation, TypeError, ValueError) as error:
+            return normalize_positive_money(value, MAX_MONEY)
+        except InvalidMonetaryValue as error:
+            message = str(error)
+            if "decimal places" in message:
+                raise InvalidOfferError(
+                    "Proposed price must not contain more than two decimal places."
+                ) from error
             raise InvalidOfferError(
-                "Proposed price must be a valid positive amount."
+                "Proposed price must be a positive amount no greater than EUR 999999.99."
             ) from error
-        if not price.is_finite() or price <= Decimal("0"):
-            raise InvalidOfferError("Proposed price must be a valid positive amount.")
-        return price
 
     def _now(self) -> datetime:
         current_time = self._clock()

@@ -17,11 +17,13 @@
         autocomplete="username"
         autocapitalize="none"
         autofocus
+        minlength="2"
+        maxlength="32"
         required
       >
 
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="new-password" required>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
 
       <button class="button" type="submit">Create account</button>
     </form>

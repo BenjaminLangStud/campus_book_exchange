@@ -64,6 +64,22 @@ def test_registration_login_and_logout_manage_session(
         assert "student_id" not in browser_session
 
 
+def test_registration_accepts_two_letter_username(
+    client: FlaskClient,
+) -> None:
+    registration = client.post(
+        "/register",
+        data={"username": "AB", "password": "secret"},
+    )
+    assert registration.status_code == 302
+
+    login = client.post(
+        "/login",
+        data={"username": "ab", "password": "secret"},
+    )
+    assert login.status_code == 302
+
+
 def test_signed_out_navigation_prioritizes_registration_and_forms_autofocus(
     client: FlaskClient,
     services: ApplicationServices,

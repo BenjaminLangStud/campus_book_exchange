@@ -74,6 +74,39 @@ def test_create_listing_rejects_missing_fields_and_invalid_prices(
         )
 
 
+@pytest.mark.parametrize("asking_price", ["10.001", "10.1001", "999999.991"])
+def test_create_listing_rejects_prices_with_too_many_decimal_places(
+    clock: MutableClock,
+    asking_price: str,
+) -> None:
+    listing_service = ListingService(InMemoryBookListingRepository(), clock=clock)
+
+    with pytest.raises(InvalidListingError, match="decimal places"):
+        listing_service.create_listing(
+            "Title",
+            "Author",
+            "Good",
+            asking_price,
+            "student-1",
+        )
+
+
+def test_create_listing_normalizes_two_decimal_price(
+    clock: MutableClock,
+) -> None:
+    listing_service = ListingService(InMemoryBookListingRepository(), clock=clock)
+
+    listing = listing_service.create_listing(
+        "Title",
+        "Author",
+        "Good",
+        "24.500",
+        "student-1",
+    )
+
+    assert listing.asking_price == Decimal("24.50")
+
+
 @pytest.mark.parametrize(
     ("title", "author", "condition", "asking_price", "error"),
     [

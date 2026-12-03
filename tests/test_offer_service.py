@@ -89,13 +89,39 @@ def test_create_offer_rejects_invalid_message_or_price(
         "25.00",
         "seller-1",
     )
-
     with pytest.raises(InvalidOfferError):
         offer_service.create_offer(
             listing.listing_id,
             "buyer-1",
             message_text,
             proposed_price,
+        )
+
+
+def test_create_offer_rejects_oversized_message_and_extra_decimal_places(
+    offer_services: tuple[ListingService, OfferService, InMemoryOfferRepository],
+) -> None:
+    listing_service, offer_service, _ = offer_services
+    listing = listing_service.create_listing(
+        "Book",
+        "Author",
+        "Good",
+        "25.00",
+        "seller-1",
+    )
+
+    with pytest.raises(InvalidOfferError, match="2,000"):
+        offer_service.create_offer(
+            listing.listing_id,
+            "buyer-1",
+            "x" * 2001,
+        )
+    with pytest.raises(InvalidOfferError, match="decimal places"):
+        offer_service.create_offer(
+            listing.listing_id,
+            "buyer-1",
+            "Interested",
+            "20.001",
         )
 
 

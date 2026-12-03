@@ -2,16 +2,21 @@
 
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from uuid import uuid4
 
 from campus_book_exchange.models import BookListing, BookStatus
 from campus_book_exchange.repositories import BookListingRepository, OfferRepository
+from campus_book_exchange.validation import (
+    InvalidMonetaryValue,
+    MAX_MONEY,
+    normalize_positive_money,
+)
 
 MAX_TITLE_LENGTH = 160
 MAX_AUTHOR_LENGTH = 120
 MAX_CONDITION_LENGTH = 80
-MAX_ASKING_PRICE = Decimal("999999.99")
+MAX_ASKING_PRICE = MAX_MONEY
 
 
 class InvalidListingError(ValueError):
@@ -157,21 +162,17 @@ class ListingService:
 
     @staticmethod
     def _parse_price(value: Decimal | str) -> Decimal:
-        if not isinstance(value, (Decimal, str)):
-            raise InvalidListingError("Asking price must be a valid positive amount.")
         try:
-            price = value if isinstance(value, Decimal) else Decimal(value)
-        except (InvalidOperation, TypeError, ValueError) as error:
-            raise InvalidListingError("Asking price must be a valid positive amount.") from error
-        if (
-            not price.is_finite()
-            or price <= Decimal("0")
-            or price > MAX_ASKING_PRICE
-        ):
+            return normalize_positive_money(value, MAX_ASKING_PRICE)
+        except InvalidMonetaryValue as error:
+            message = str(error)
+            if "decimal places" in message:
+                raise InvalidListingError(
+                    "Asking price must not contain more than two decimal places."
+                ) from error
             raise InvalidListingError(
-                "Asking price must be a positive amount no greater than €999,999.99."
-            )
-        return price
+                "Asking price must be a positive amount no greater than EUR 999999.99."
+            ) from error
 
     def _now(self) -> datetime:
         current_time = self._clock()

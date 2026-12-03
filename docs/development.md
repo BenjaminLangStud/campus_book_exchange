@@ -32,6 +32,8 @@ Tests use Flask's test client for route workflows. Expiry tests inject a control
 
 Flask sessions are signed using `CAMPUS_BOOK_EXCHANGE_SECRET_KEY`. If this environment variable is unset, the app generates a random key when it starts. Configure the same secure value outside source control across restarts and processes if existing session cookies should remain valid.
 
+Registration allows usernames of 2–32 characters and passwords of 6–128 characters. Offer messages are limited to 2,000 characters. Monetary values are positive `Decimal` amounts with no more than two decimal places and a maximum of €999,999.99. Browser attributes mirror these limits, while services remain the authoritative validation boundary.
+
 All POST requests require a per-session CSRF token. Templates obtain the token from the application context and include it as `_csrf_token` in hidden form fields. Missing or mismatched tokens return HTTP 400 before route-side mutations run.
 
 The application sets session cookies to HTTP-only and `SameSite=Lax`. Secure cookies default to disabled so local HTTP development works. For HTTPS deployments, set `SESSION_COOKIE_SECURE=True` through the Flask configuration and serve the application only over HTTPS.

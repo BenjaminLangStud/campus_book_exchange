@@ -33,6 +33,8 @@ Open the local address printed by Flask. Students can register, log in, browse b
 
 Set `CAMPUS_BOOK_EXCHANGE_SECRET_KEY` to a secure secret so signed-in sessions remain valid across restarts. If it is unset, the app generates a key for the current process.
 
+Student usernames may contain 2–32 characters, and passwords must contain 6–128 characters. Offer messages are limited to 2,000 characters. Asking and proposed prices must be positive, no greater than €999,999.99, and use no more than two decimal places.
+
 State-changing browser requests require a CSRF token stored in the signed session. When deploying over HTTPS, configure `SESSION_COOKIE_SECURE=True` and serve the application only over HTTPS. The default session cookie settings are HTTP-only and use `SameSite=Lax`; secure cookies remain disabled by default for local HTTP development.
 
 ## Run tests

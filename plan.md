@@ -313,32 +313,32 @@ Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite
 
 **Goal:** Establish consistent, documented limits for account fields, listing fields, offer fields, and monetary values.
 
-- [ ] **28.1. Define account constraints**
+- [x] **28.1. Define account constraints**
   - Add reasonable username minimum and maximum lengths in `StudentAccessService`.
   - Add a minimum and maximum password length without imposing an unnecessary character-class requirement.
   - Normalize usernames consistently for case-insensitive uniqueness while preserving their display form.
   - Define clear validation errors for whitespace-only, too-long, or malformed account fields.
 
-- [ ] **28.2. Limit listing and offer text**
+- [x] **28.2. Limit listing and offer text**
   - Keep existing title, author, and condition limits and expose them consistently in templates and service validation.
   - Add a maximum offer-message length, for example 2,000 characters, and document it in the offer form.
   - Add a maximum proposed-price limit consistent with the listing's asking-price limit.
   - Optionally add maximum sender, listing, and identifier lengths at repository boundaries.
 
-- [ ] **28.3. Normalize monetary values**
+- [x] **28.3. Normalize monetary values**
   - Parse asking and proposed prices as `Decimal`, not floating-point values.
   - Reject values with more than two decimal places rather than silently rounding them.
   - Normalize accepted values to a fixed two-decimal representation.
   - Preserve a positive lower bound and the existing `€999,999.99` asking-price ceiling.
   - Decide whether a proposed price may exceed the asking price and display the result consistently; the initial implementation should allow it unless a rule is explicitly added.
 
-- [ ] **28.4. Add browser and service validation**
+- [x] **28.4. Add browser and service validation**
   - Match `maxlength`, `min`, `max`, and `step` attributes to server-side limits.
   - Retain submitted valid fields after validation errors and avoid echoing passwords.
   - Return concise field or form errors close to the submitting action.
   - Do not rely on browser validation because malicious or modified requests must still be rejected.
 
-- [ ] **28.5. Improve password storage safely**
+- [x] **28.5. Improve password storage safely**
   - Retain Werkzeug password hashes and migrate legacy hashes only if a supported scheme upgrade is later needed.
   - Consider login throttling or a persistent failed-login mechanism after abuse scenarios are defined.
   - Avoid storing usernames or passwords in logs, flash messages, or exception details.
