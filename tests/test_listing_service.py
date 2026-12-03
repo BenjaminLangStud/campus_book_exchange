@@ -74,6 +74,35 @@ def test_create_listing_rejects_missing_fields_and_invalid_prices(
         )
 
 
+@pytest.mark.parametrize(
+    ("title", "author", "condition", "asking_price", "error"),
+    [
+        ("T" * 161, "Author", "Good", "10.00", "Title"),
+        ("Title", "A" * 121, "Good", "10.00", "Author"),
+        ("Title", "Author", "C" * 81, "10.00", "Condition"),
+        ("Title", "Author", "Good", "1000000.00", "Asking price"),
+    ],
+)
+def test_create_listing_rejects_oversized_fields(
+    clock: MutableClock,
+    title: str,
+    author: str,
+    condition: str,
+    asking_price: str,
+    error: str,
+) -> None:
+    listing_service = ListingService(InMemoryBookListingRepository(), clock=clock)
+
+    with pytest.raises(InvalidListingError, match=error):
+        listing_service.create_listing(
+            title,
+            author,
+            condition,
+            asking_price,
+            "student-1",
+        )
+
+
 def test_only_owner_can_mark_listing_sold_and_sold_time_is_immutable(
     clock: MutableClock,
 ) -> None:

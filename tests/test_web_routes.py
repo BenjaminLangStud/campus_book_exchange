@@ -61,6 +61,43 @@ def test_registration_login_and_logout_manage_session(
         assert "student_id" not in browser_session
 
 
+def test_signed_out_navigation_prioritizes_registration_and_forms_autofocus(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    login_page = client.get("/login")
+    assert b'class="nav-login"' in login_page.data
+    assert b'class="nav-register"' in login_page.data
+    assert b'id="username" name="username"' in login_page.data
+    assert b'autofocus' in login_page.data
+
+    registration_page = client.get("/register")
+    assert b'autofocus' in registration_page.data
+
+    _register_and_login(client, "seller")
+    new_book_page = client.get("/books/new")
+    assert b'id="title"' in new_book_page.data
+    assert b'autofocus' in new_book_page.data
+    client.post(
+        "/books/new",
+        data={
+            "title": "Human Computer Interaction",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "20",
+        },
+    )
+    client.post("/logout")
+
+    _register_and_login(client, "buyer")
+    listing = client.get("/books")
+    assert b"Human Computer Interaction" in listing.data
+    listing_id = services.listing_service.list_listings()[0].listing_id
+    offer_page = client.get(f"/books/{listing_id}/offer")
+    assert b'id="message_text"' in offer_page.data
+    assert b'autofocus' in offer_page.data
+
+
 def test_login_returns_to_safe_next_target_and_rejects_external_targets(
     client: FlaskClient,
 ) -> None:

@@ -8,6 +8,11 @@ from uuid import uuid4
 from campus_book_exchange.models import BookListing, BookStatus
 from campus_book_exchange.repositories import BookListingRepository, OfferRepository
 
+MAX_TITLE_LENGTH = 160
+MAX_AUTHOR_LENGTH = 120
+MAX_CONDITION_LENGTH = 80
+MAX_ASKING_PRICE = Decimal("999999.99")
+
 
 class InvalidListingError(ValueError):
     """Raised when listing data is invalid."""
@@ -51,9 +56,13 @@ class ListingService:
         seller_id: str,
     ) -> BookListing:
         """Validate and store a new listing for its seller."""
-        clean_title = self._required_text(title, "Title")
-        clean_author = self._required_text(author, "Author")
-        clean_condition = self._required_text(condition, "Condition")
+        clean_title = self._required_text(title, "Title", MAX_TITLE_LENGTH)
+        clean_author = self._required_text(author, "Author", MAX_AUTHOR_LENGTH)
+        clean_condition = self._required_text(
+            condition,
+            "Condition",
+            MAX_CONDITION_LENGTH,
+        )
         clean_seller_id = self._required_text(seller_id, "Seller")
         price = self._parse_price(asking_price)
 
@@ -132,10 +141,19 @@ class ListingService:
         return len(expired_ids)
 
     @staticmethod
-    def _required_text(value: str, field_name: str) -> str:
+    def _required_text(
+        value: str,
+        field_name: str,
+        max_length: int | None = None,
+    ) -> str:
         if not isinstance(value, str) or not value.strip():
             raise InvalidListingError(f"{field_name} is required.")
-        return value.strip()
+        clean_value = value.strip()
+        if max_length is not None and len(clean_value) > max_length:
+            raise InvalidListingError(
+                f"{field_name} must be {max_length} characters or fewer."
+            )
+        return clean_value
 
     @staticmethod
     def _parse_price(value: Decimal | str) -> Decimal:
@@ -145,8 +163,14 @@ class ListingService:
             price = value if isinstance(value, Decimal) else Decimal(value)
         except (InvalidOperation, TypeError, ValueError) as error:
             raise InvalidListingError("Asking price must be a valid positive amount.") from error
-        if not price.is_finite() or price <= Decimal("0"):
-            raise InvalidListingError("Asking price must be a valid positive amount.")
+        if (
+            not price.is_finite()
+            or price <= Decimal("0")
+            or price > MAX_ASKING_PRICE
+        ):
+            raise InvalidListingError(
+                "Asking price must be a positive amount no greater than €999,999.99."
+            )
         return price
 
     def _now(self) -> datetime:

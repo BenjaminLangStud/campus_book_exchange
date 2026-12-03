@@ -254,3 +254,286 @@ Replace process-local student, listing, and offer storage with a lightweight SQL
   - Document the default database location, how to configure another path, and that data now survives application restarts.
   - Explain that a stable Flask secret key is still needed for sessions to remain usable across restarts.
   - Document basic backup expectations and clarify that pre-existing in-memory data is not transferred.
+
+## Planned hardening and feature expansion
+
+### Goal
+
+Improve the application's security, validation, data integrity, and core marketplace workflows in the following implementation order:
+
+1. CSRF protection and secure session configuration
+2. Account and input validation limits
+3. Atomic offer/listing operations
+4. Listing editing and deletion
+5. Search, filtering, sorting, and pagination
+6. Complete offer lifecycle and buyer inbox
+
+Keep the existing Flask, plain HTML/CSS/JavaScript, repository contracts, SQLite, service, and test conventions throughout these changes. Do not add payments, real-time chat, or external messaging services as part of this roadmap.
+
+## Implementation checklist
+
+### 27. Add CSRF protection and secure session configuration
+
+**Goal:** Make every state-changing browser action resistant to cross-site request forgery and ensure sessions use safe defaults.
+
+- [ ] **27.1. Install and configure CSRF protection**
+  - Add a CSRF dependency or use a small repository-owned implementation consistent with Flask.
+  - Generate a per-session CSRF token and expose it to templates.
+  - Add the hidden CSRF field to every POST form, including logout, registration, login, listing creation, offer submission, marking sold, and visibility changes.
+  - Reject missing or invalid tokens before route-side mutations occur.
+  - Exempt no application POST route unless a separately tested JSON/API design explicitly requires it.
+
+- [ ] **27.2. Add secure session and cookie settings**
+  - Keep a stable Flask secret key requirement for deployed and multi-process use.
+  - Configure `SESSION_COOKIE_HTTPONLY = True` and `SESSION_COOKIE_SAMESITE = "Lax"`.
+  - Configure `SESSION_COOKIE_SECURE = True` for HTTPS deployments.
+  - Keep a clear local-development HTTP exception documented separately from production defaults.
+  - Add a short session lifetime or refresh policy if deployment behavior requires one.
+
+- [ ] **27.3. Protect and test state-changing routes**
+  - Reject cross-site POST requests and verify that valid CSRF tokens are accepted.
+  - Verify logout, sold, visibility, listing creation, registration, login, and offer routes all contain and validate CSRF tokens.
+  - Preserve safe redirect handling and ensure CSRF failures do not sign the student out or mutate data.
+  - Continue to enforce ownership and offer eligibility independently of CSRF checks.
+
+- [ ] **27.4. Document deployment behavior**
+  - Update the README and development guide with the secure cookie requirements for HTTPS.
+  - Explain that a stable `CAMPUS_BOOK_EXCHANGE_SECRET_KEY` is required across application restarts and processes.
+  - Document local-development behavior for `SESSION_COOKIE_SECURE`.
+
+**Testing strategy**
+
+- Test missing, malformed, reused, and valid CSRF tokens.
+- Test every POST route without a token and with a token from another student/session.
+- Test that invalid CSRF submissions create no student, listing, offer, status, or visibility changes.
+- Test session cookies for HTTP-only, same-site, and secure settings in development and production-like configuration.
+- Run the complete existing test suite after template and route changes.
+
+### 28. Strengthen account and input validation
+
+**Goal:** Establish consistent, documented limits for account fields, listing fields, offer fields, and monetary values.
+
+- [ ] **28.1. Define account constraints**
+  - Add reasonable username minimum and maximum lengths in `StudentAccessService`.
+  - Add a minimum and maximum password length without imposing an unnecessary character-class requirement.
+  - Normalize usernames consistently for case-insensitive uniqueness while preserving their display form.
+  - Define clear validation errors for whitespace-only, too-long, or malformed account fields.
+
+- [ ] **28.2. Limit listing and offer text**
+  - Keep existing title, author, and condition limits and expose them consistently in templates and service validation.
+  - Add a maximum offer-message length, for example 2,000 characters, and document it in the offer form.
+  - Add a maximum proposed-price limit consistent with the listing's asking-price limit.
+  - Optionally add maximum sender, listing, and identifier lengths at repository boundaries.
+
+- [ ] **28.3. Normalize monetary values**
+  - Parse asking and proposed prices as `Decimal`, not floating-point values.
+  - Reject values with more than two decimal places rather than silently rounding them.
+  - Normalize accepted values to a fixed two-decimal representation.
+  - Preserve a positive lower bound and the existing `€999,999.99` asking-price ceiling.
+  - Decide whether a proposed price may exceed the asking price and display the result consistently; the initial implementation should allow it unless a rule is explicitly added.
+
+- [ ] **28.4. Add browser and service validation**
+  - Match `maxlength`, `min`, `max`, and `step` attributes to server-side limits.
+  - Retain submitted valid fields after validation errors and avoid echoing passwords.
+  - Return concise field or form errors close to the submitting action.
+  - Do not rely on browser validation because malicious or modified requests must still be rejected.
+
+- [ ] **28.5. Improve password storage safely**
+  - Retain Werkzeug password hashes and migrate legacy hashes only if a supported scheme upgrade is later needed.
+  - Consider login throttling or a persistent failed-login mechanism after abuse scenarios are defined.
+  - Avoid storing usernames or passwords in logs, flash messages, or exception details.
+
+**Testing strategy**
+
+- Test username boundaries, case-insensitive duplicates, Unicode normalization, and whitespace.
+- Test password boundaries and verify plaintext passwords are never returned or stored.
+- Test two-decimal, zero, negative, infinite, excessive, and over-length monetary values.
+- Test offer-message and listing-text boundaries in both service and route tests.
+- Verify browser and server limits agree and failed submissions leave no partial database writes.
+
+### 29. Make offer and listing transitions atomic
+
+**Goal:** Prevent concurrent operations from offering on unavailable listings or changing listing state inconsistently.
+
+- [ ] **29.1. Add repository-level offer transactions**
+  - Add an atomic offer creation operation that verifies the listing exists, is owned by another student, is available, and is listed.
+  - Perform the listing lookup and offer insert in one explicit database transaction.
+  - Map repository-level transaction conflicts to existing `ListingNotFoundError`, `OfferSelfSubmissionError`, or `OfferListingUnavailableError` domain errors.
+  - Keep the in-memory repository implementation behaviorally equivalent for isolated service tests.
+
+- [ ] **29.2. Add atomic listing transitions**
+  - Add repository operations or conditional updates for marking a listing sold and changing visibility.
+  - Prevent a sold listing from being marked sold again without relying only on a prior read.
+  - Prevent contradictory visibility transitions where the listing state is changed by another process.
+  - Retain the listing-owner checks in services and enforce them in repository operations where appropriate.
+
+- [ ] **29.3. Make offer and listing cleanup consistent**
+  - Keep expiry cleanup and associated offer deletion in a transaction.
+  - Ensure a listing is not deleted if its offers cannot be removed because of a database failure.
+  - Use foreign-key cascading as an additional safeguard for offer deletion.
+  - Continue to run cleanup at the start of incoming requests while documenting that an idle app does not schedule expiry work.
+
+- [ ] **29.4. Harden SQLite concurrent access**
+  - Configure a SQLite busy timeout for short lock contention.
+  - Add WAL mode or a documented alternative if concurrent write testing requires it.
+  - Define a retry policy only for transient lock failures, not for validation or ownership errors.
+  - Surface persistent database failures instead of silently falling back to in-memory storage.
+
+**Testing strategy**
+
+- Test offer creation against an available, sold, unlisted, missing, and self-owned listing.
+- Use threaded or synchronized test calls to prove that concurrent sold and offer operations produce exactly one valid outcome.
+- Test concurrent visibility changes and repeated sold transitions.
+- Test expiry cleanup together with offer deletion and transaction rollback.
+- Run repository rollback tests for inserted offer and listing updates.
+
+### 30. Add listing editing and deletion
+
+**Goal:** Let sellers correct or remove listings they own while keeping public and offer behavior consistent.
+
+- [ ] **30.1. Extend repository and service contracts**
+  - Add methods to retrieve and update editable listing fields.
+  - Add an owner-only edit operation for title, author, condition, and asking price.
+  - Add an owner-only permanent deletion operation.
+  - Keep editing and deletion behavior separate from mark-as-sold and visibility operations.
+
+- [ ] **30.2. Define lifecycle rules**
+  - Allow editing available and sold listings retained in the current seven-day period.
+  - Decide whether editing a sold listing changes public status or only its book details; preserve the Sold label in the initial implementation.
+  - Allow sellers to permanently delete available, sold, or unlisted listings.
+  - Delete associated offers when a listing is permanently deleted.
+
+- [ ] **30.3. Add the editing interface**
+  - Add an owner-only `/books/<listing_id>/edit` GET/POST route.
+  - Pre-populate the existing listing form and preserve validation feedback.
+  - Add a clearly labeled edit action next to existing seller controls.
+  - Add a delete POST action with a destructive-action confirmation.
+  - Redirect deleted or edited listings appropriately and avoid exposing stale offer links.
+
+- [ ] **30.4. Update public and seller views**
+  - Show edited details consistently on browse cards and offer pages.
+  - Remove deleted listings from public browse and seller views immediately.
+  - Add success and error feedback for edit and delete actions.
+  - Keep offer privacy, ownership checks, and sold-status rules unchanged.
+
+**Testing strategy**
+
+- Test owner and non-owner edit/delete routes for available, sold, and unlisted listings.
+- Test unauthenticated edit/delete redirects and unauthorized 403 responses.
+- Test invalid edits preserve the original database record.
+- Test deletion removes the listing and cascading offers.
+- Test navigation to an edited or deleted listing and verify missing listings return 404 responses.
+
+### 31. Add search, filtering, sorting, and pagination
+
+**Goal:** Make the growing marketplace easy to browse without loading every listing into template code.
+
+- [ ] **31.1. Define browse query behavior**
+  - Search case-insensitively across title and author.
+  - Filter available, sold, or all state as a clear public-browse option.
+  - Filter by condition and optionally an exact or range-based price.
+  - Keep unlisted books visible only to their owners.
+  - Preserve sold-listing expiry behavior and remove expired records during request cleanup.
+
+- [ ] **31.2. Add repository query support**
+  - Extend `BookListingRepository` with a paginated and filtered query method.
+  - Add database indexes for title, author, status, is_listed, seller_id, created_at, and sold_at where useful.
+  - Return a typed page containing listing rows and total count.
+  - Keep in-memory repository behavior and result ordering equivalent for test consistency.
+
+- [ ] **31.3. Add sorting and pagination**
+  - Support sorting by newest, lowest price, highest price, and title.
+  - Use a bounded page size, for example 20 listings per page.
+  - Use stable ordering and include listing ID as a tie-breaker.
+  - Add previous, next, and page-number navigation only when appropriate.
+
+- [ ] **31.4. Build the browse interface**
+  - Add a compact search field and filter/sort form above the listing grid.
+  - Preserve active query parameters and current page across form submission and pagination.
+  - Reuse flash and validation patterns for invalid filter values.
+  - Avoid filtering with unbounded free-form SQL or interpolated query fragments.
+
+- [ ] **31.5. Define empty states**
+  - Distinguish no listings in the database from no listings matching current filters.
+  - Provide a clear reset-filters action.
+  - Keep seller-owned unlisted listings available in their own browse view.
+
+**Testing strategy**
+
+- Test title/author search, condition/status filtering, price bounds, sorting, and page boundaries.
+- Test that unlisted listings are excluded from other viewers and included for their owner.
+- Test expired sold listings are absent and unsold listings remain.
+- Test invalid sort/filter/page parameters fail safely or fall back to documented defaults.
+- Test query limits and verify repository methods do not load the full database into memory for one page.
+
+### 32. Complete the offer lifecycle and buyer inbox
+
+**Goal:** Provide an understandable offer state for both buyers and sellers while keeping offer content private.
+
+- [ ] **32.1. Extend the offer domain model**
+  - Add an explicit offer status such as pending, accepted, declined, withdrawn, or cancelled.
+  - Persist status changes and timestamps for status updates.
+  - Decide whether a buyer may withdraw a pending offer and implement it as an owner-only action.
+  - Decide whether accepting one offer automatically declines other pending offers; the initial implementation should leave this explicit and testable.
+
+- [ ] **32.2. Add seller offer actions**
+  - Add owner-only accept, decline, and optionally counter actions.
+  - Preserve listing ownership and offer/listing association checks.
+  - Prevent status changes on expired or deleted listings.
+  - Prevent accepting an offer when the listing is already sold or unlisted.
+  - On accepted offer state, mark the listing sold with one explicit timestamp and preserve the existing expiry lifecycle.
+
+- [ ] **32.3. Add a buyer inbox**
+  - Add a route or tab showing offers sent by the authenticated buyer.
+  - Display listing title, proposed price, message, status, and timestamps.
+  - Allow a buyer to view their own sent offers but not other buyers' offers.
+  - Add a buyer-only withdraw action for pending offers.
+
+- [ ] **32.4. Improve seller inbox behavior**
+  - Display pending, accepted, declined, and withdrawn offers with clear status labels.
+  - Keep the unread count limited to unread incoming offers.
+  - Separate read state from offer lifecycle status.
+  - Mark only the offers visible to the seller as read.
+
+- [ ] **32.5. Define privacy and cleanup behavior**
+  - Keep offer details visible only to the sender and listing owner.
+  - Remove offers permanently when their listing is deleted or expires.
+  - Avoid exposing offer IDs or listing state through public browse routes.
+  - Do not send email or payment notifications; record only in-app state.
+
+- [ ] **32.6. Update UI and documentation**
+  - Add buyer/seller offer navigation and status labels to the compact interface.
+  - Provide clear confirmation for accept, decline, withdraw, and consequential listing changes.
+  - Update the user guide with the offer lifecycle and explain that this remains a message/coordination workflow, not payment processing.
+
+**Testing strategy**
+
+- Test every valid offer-state transition and reject invalid state transitions.
+- Test buyer and seller authorization for view and mutation routes.
+- Test accepting an offer marks the listing sold exactly once.
+- Test withdrawn offers remain private and cannot later be accepted.
+- Test concurrent accepted, declined, withdrawn, and sold operations.
+- Test offer privacy, inbox unread counts, read state, deletion cascade, and expiry cleanup.
+- Run route, service, in-memory repository, and SQLite repository suites together.
+
+## Cross-cutting testing and verification
+
+- [ ] Add CSRF, validation, transaction, and feature tests to the existing test suite.
+- [ ] Keep existing in-memory repositories to protect service behavior independently of SQLite.
+- [ ] Use isolated temporary SQLite files for every app and repository test.
+- [ ] Add coverage reporting and a single documented verification command.
+- [ ] Add CI to run the full test suite on each push and pull request.
+- [ ] Consider lightweight lint/type tooling only after the first six roadmap steps are complete.
+- [ ] Update README and user/development documentation whenever routes or setup behavior change.
+
+## Manual acceptance check
+
+1. Confirm no POST action succeeds without a valid CSRF token.
+2. Confirm account, listing, and offer fields reject whitespace-only, excessive-length, and invalid monetary values.
+3. Open two sessions and verify simultaneous offer/sold operations produce consistent state.
+4. Edit and delete a listing as its owner, then verify another student cannot change or view deleted listings.
+5. Search and filter listings, change sort order, and navigate pages with active query parameters preserved.
+6. Submit an offer as a buyer, view it in the buyer and seller inboxes, and verify status changes are authorized and persistent.
+7. Accept an offer and verify the listing becomes sold and remains visible only for the existing seven-day retention period.
+8. Withdraw or decline offers and verify invalid follow-up transitions are rejected.
+9. Restart the app against the same SQLite database and verify accounts, listings, and offer states remain available.

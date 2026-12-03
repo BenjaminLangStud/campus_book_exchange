@@ -15,7 +15,7 @@
     <section class="offer-list" aria-label="Received offers">
       {% for offer, sender, listing in offers %}
         <article class="offer-card">
-          <h2>{{ offer.message_text }}</h2>
+          <h2><span class="offer-label">Message</span>{{ offer.message_text }}</h2>
           <p class="offer-meta">
             About <strong>{{ listing.title if listing else "a book listing" }}</strong>
             from <strong>{{ sender.username if sender else "Unknown student" }}</strong>

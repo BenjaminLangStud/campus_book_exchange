@@ -12,6 +12,9 @@
         id="title"
         name="title"
         type="text"
+        autocomplete="off"
+        autofocus
+        maxlength="160"
         value="{{ request.form.get('title', '') }}"
         required
       >
@@ -21,6 +24,8 @@
         id="author"
         name="author"
         type="text"
+        autocomplete="off"
+        maxlength="120"
         value="{{ request.form.get('author', '') }}"
         required
       >
@@ -30,6 +35,8 @@
         id="condition"
         name="condition"
         type="text"
+        autocomplete="off"
+        maxlength="80"
         value="{{ request.form.get('condition', '') }}"
         placeholder="For example: Good"
         required
@@ -41,6 +48,7 @@
         name="asking_price"
         type="number"
         min="0.01"
+        max="999999.99"
         step="0.01"
         value="{{ request.form.get('asking_price', '') }}"
         required

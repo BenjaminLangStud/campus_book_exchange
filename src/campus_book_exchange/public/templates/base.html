@@ -8,13 +8,14 @@
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <header class="site-header">
       <a class="brand" href="{{ url_for('web.list_books') }}">Campus Book Exchange</a>
       <nav aria-label="Main navigation">
-        <a href="{{ url_for('web.list_books') }}">Browse books</a>
+        <a href="{{ url_for('web.list_books') }}" {% if request.endpoint == 'web.list_books' %}aria-current="page"{% endif %}>Browse books</a>
         {% if current_student %}
-          <a href="{{ url_for('web.new_book') }}">List a book</a>
-          <a class="offers-nav-link" href="{{ url_for('web.received_offers') }}">
+          <a href="{{ url_for('web.new_book') }}" {% if request.endpoint == 'web.new_book' %}aria-current="page"{% endif %}>List a book</a>
+          <a class="offers-nav-link" href="{{ url_for('web.received_offers') }}" {% if request.endpoint == 'web.received_offers' %}aria-current="page"{% endif %}>
             Offers
             {% if unread_offer_count %}
               <span class="offer-count" aria-label="{{ unread_offer_count }} unread {% if unread_offer_count == 1 %}offer{% else %}offers{% endif %}">{{ unread_offer_count }}</span>
@@ -25,13 +26,13 @@
             <button class="nav-button" type="submit">Log out</button>
           </form>
         {% else %}
-          <a href="{{ url_for('web.login') }}">Log in</a>
-          <a href="{{ url_for('web.register') }}">Register</a>
+          <a class="nav-login" href="{{ url_for('web.login') }}" {% if request.endpoint == 'web.login' %}aria-current="page"{% endif %}>Log in</a>
+          <a class="nav-register" href="{{ url_for('web.register') }}" {% if request.endpoint == 'web.register' %}aria-current="page"{% endif %}>Register</a>
         {% endif %}
       </nav>
     </header>
 
-    <main class="page-content">
+    <main class="page-content" id="main-content">
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           <ul class="messages" aria-live="polite">
