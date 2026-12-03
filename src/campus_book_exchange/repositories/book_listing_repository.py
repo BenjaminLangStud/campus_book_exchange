@@ -119,7 +119,9 @@ class InMemoryBookListingRepository:
             candidates = [
                 listing
                 for listing in self._listings.values()
-                if listing.is_listed or listing.seller_id == query.viewer_id
+                if listing.is_listed
+                or listing.seller_id == query.viewer_id
+                or listing.listing_id in query.pending_offer_listing_ids
             ]
             if search:
                 candidates = [

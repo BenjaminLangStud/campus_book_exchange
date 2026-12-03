@@ -91,6 +91,30 @@ class InMemoryOfferRepository:
                 if offer.sender_id == sender_id
             )
 
+    def count_pending_for_listing(self, listing_id: str) -> int:
+        """Return the number of pending offers for a listing."""
+        with self._lock:
+            return sum(
+                offer.status is OfferStatus.PENDING
+                and offer.listing_id == listing_id
+                for offer in self._offers.values()
+            )
+
+    def list_pending_listing_ids_for_sender(
+        self,
+        sender_id: str,
+    ) -> tuple[str, ...]:
+        """Return listing IDs with pending offers from one sender."""
+        with self._lock:
+            return tuple(
+                dict.fromkeys(
+                    offer.listing_id
+                    for offer in self._offers.values()
+                    if offer.sender_id == sender_id
+                    and offer.status is OfferStatus.PENDING
+                )
+            )
+
     def withdraw(
         self,
         offer_id: str,

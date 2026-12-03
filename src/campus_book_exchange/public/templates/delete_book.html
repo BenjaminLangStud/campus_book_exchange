@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Delete book | Campus Book Exchange{% endblock %}
+
+{% block content %}
+  <section class="form-panel">
+    <p class="eyebrow">Permanent action</p>
+    <h1>Delete {{ listing.title }}?</h1>
+    <p>
+      This permanently removes the listing and all of its offer history.
+      This action cannot be undone.
+    </p>
+    <form
+      action="{{ url_for('web.delete_book', listing_id=listing.listing_id) }}"
+      method="post"
+    >
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <button class="button button-danger" type="submit">Permanently delete</button>
+      <a class="button button-secondary" href="{{ url_for('web.list_books') }}">Cancel</a>
+    </form>
+  </section>
+{% endblock %}

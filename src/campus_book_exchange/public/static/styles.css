@@ -496,6 +496,16 @@ h2 {
   margin: 0;
 }
 
+.delete-blocked {
+  width: 100%;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.delete-blocked p {
+  margin: var(--space-1) 0;
+}
+
 .listing-actions .button {
   min-height: 44px;
 }

@@ -193,6 +193,16 @@ class SQLiteBookListingRepository:
                 return ListingTransitionStatus.NOT_FOUND
             if str(row["seller_id"]) != seller_id:
                 return ListingTransitionStatus.NOT_OWNER
+            pending_row = connection.execute(
+                """
+                SELECT COUNT(*) AS pending_count
+                FROM offers
+                WHERE listing_id = ? AND status = 'pending'
+                """,
+                (listing_id,),
+            ).fetchone()
+            if int(pending_row["pending_count"]) > 0:
+                return ListingTransitionStatus.HAS_PENDING_OFFERS
             cursor = connection.execute(
                 "DELETE FROM book_listings WHERE listing_id = ? AND seller_id = ?",
                 (listing_id, seller_id),
@@ -228,18 +238,20 @@ class SQLiteBookListingRepository:
 
     def query_listings(self, query: ListingQuery) -> ListingPage:
         """Filter, sort, and paginate listings in SQLite."""
-        conditions = [
-            "(is_listed = 1"
-            + (
-                " OR seller_id = ?"
-                if query.viewer_id is not None
-                else ")"
-            )
-        ]
         parameters: list[object] = []
+        visibility_conditions = ["is_listed = 1"]
         if query.viewer_id is not None:
-            conditions[-1] += ")"
+            visibility_conditions.append("seller_id = ?")
             parameters.append(query.viewer_id)
+        if query.pending_offer_listing_ids:
+            placeholders = ",".join(
+                "?" for _ in query.pending_offer_listing_ids
+            )
+            visibility_conditions.append(f"listing_id IN ({placeholders})")
+            parameters.extend(query.pending_offer_listing_ids)
+        conditions = [
+            "(" + " OR ".join(visibility_conditions) + ")"
+        ]
         if query.search.strip():
             conditions.append(
                 "(LOWER(title) LIKE ? OR LOWER(author) LIKE ?)"

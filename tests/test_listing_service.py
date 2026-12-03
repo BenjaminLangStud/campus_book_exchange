@@ -10,12 +10,14 @@ from campus_book_exchange.services import (
     InvalidListingError,
     ListingAlreadySoldError,
     ListingOwnershipError,
+    ListingPendingOffersError,
     ListingService,
 )
 from campus_book_exchange.repositories import (
     InMemoryBookListingRepository,
     InMemoryOfferRepository,
 )
+from campus_book_exchange.services.offer_service import OfferService
 
 from tests.helpers import MutableClock
 
@@ -216,6 +218,102 @@ def test_browse_listings_filters_sorts_and_paginates(
     assert len(first_page.listings) == 3
     clamped_page = listing_service.browse_listings(page=999)
     assert clamped_page.page == 1
+
+
+def test_unlisted_listing_visibility_depends_on_pending_offer(
+    clock: MutableClock,
+) -> None:
+    listing_repository = InMemoryBookListingRepository()
+    offer_repository = InMemoryOfferRepository(listing_repository)
+    listing_service = ListingService(
+        listing_repository,
+        clock=clock,
+        offer_repository=offer_repository,
+    )
+    offer_service = OfferService(
+        listing_repository,
+        offer_repository,
+        clock=clock,
+    )
+    listing = listing_service.create_listing(
+        "Hidden by unlisting",
+        "Author",
+        "Good",
+        "12.00",
+        "seller-1",
+    )
+    offer = offer_service.create_offer(
+        listing.listing_id,
+        "buyer-1",
+        "Interested",
+    )
+    listing_service.set_listing_visibility(
+        listing.listing_id,
+        "seller-1",
+        False,
+    )
+
+    assert listing_service.get_visible_listing(
+        listing.listing_id,
+        "seller-1",
+    ) is listing
+    assert listing_service.get_visible_listing(
+        listing.listing_id,
+        "buyer-1",
+    ) is listing
+    assert listing_service.get_visible_listing(
+        listing.listing_id,
+        "buyer-2",
+    ) is None
+    assert listing_service.browse_listings(
+        viewer_id="buyer-1",
+    ).listings == (listing,)
+    assert listing_service.browse_listings(
+        viewer_id="buyer-2",
+    ).listings == ()
+
+    offer_service.decline_offer(offer.offer_id, "seller-1")
+    assert listing_service.get_visible_listing(
+        listing.listing_id,
+        "buyer-1",
+    ) is None
+
+
+def test_listing_deletion_is_blocked_and_unblocked_by_pending_offers(
+    clock: MutableClock,
+) -> None:
+    listing_repository = InMemoryBookListingRepository()
+    offer_repository = InMemoryOfferRepository(listing_repository)
+    listing_service = ListingService(
+        listing_repository,
+        clock=clock,
+        offer_repository=offer_repository,
+    )
+    offer_service = OfferService(
+        listing_repository,
+        offer_repository,
+        clock=clock,
+    )
+    listing = listing_service.create_listing(
+        "Protected listing",
+        "Author",
+        "Good",
+        "12.00",
+        "seller-1",
+    )
+    offer = offer_service.create_offer(
+        listing.listing_id,
+        "buyer-1",
+        "Interested",
+    )
+
+    with pytest.raises(ListingPendingOffersError, match="1 pending offer"):
+        listing_service.delete_listing(listing.listing_id, "seller-1")
+    assert listing_service.get_listing(listing.listing_id) is listing
+
+    offer_service.decline_offer(offer.offer_id, "seller-1")
+    listing_service.delete_listing(listing.listing_id, "seller-1")
+    assert listing_service.get_listing(listing.listing_id) is None
 
 
 def test_owner_can_edit_and_delete_listing(clock: MutableClock) -> None:

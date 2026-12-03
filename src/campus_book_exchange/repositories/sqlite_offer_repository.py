@@ -149,6 +149,35 @@ class SQLiteOfferRepository:
             ).fetchall()
         return tuple(self._offer_from_row(row) for row in rows)
 
+    def count_pending_for_listing(self, listing_id: str) -> int:
+        """Return the number of pending offers for a listing."""
+        with self._database.connection() as connection:
+            row = connection.execute(
+                """
+                SELECT COUNT(*) AS pending_count
+                FROM offers
+                WHERE listing_id = ? AND status = 'pending'
+                """,
+                (listing_id,),
+            ).fetchone()
+        return int(row["pending_count"])
+
+    def list_pending_listing_ids_for_sender(
+        self,
+        sender_id: str,
+    ) -> tuple[str, ...]:
+        """Return listing IDs with pending offers from one sender."""
+        with self._database.connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT listing_id
+                FROM offers
+                WHERE sender_id = ? AND status = 'pending'
+                """,
+                (sender_id,),
+            ).fetchall()
+        return tuple(str(row["listing_id"]) for row in rows)
+
     def withdraw(
         self,
         offer_id: str,

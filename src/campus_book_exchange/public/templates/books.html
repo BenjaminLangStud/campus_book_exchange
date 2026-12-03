@@ -126,14 +126,23 @@
                   <button class="button button-tertiary" type="submit">List book again</button>
                 {% endif %}
               </form>
-              <form
-                action="{{ url_for('web.delete_book', listing_id=listing.listing_id) }}"
-                method="post"
-                data-confirm-delete
-              >
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                <button class="button button-danger" type="submit">Delete book</button>
-              </form>
+              {% set pending_count = pending_offer_counts.get(listing.listing_id, 0) %}
+              {% if pending_count %}
+                <div class="delete-blocked" role="note">
+                  <p>
+                    Resolve {{ pending_count }} pending
+                    {% if pending_count == 1 %}offer{% else %}offers{% endif %} before deleting.
+                  </p>
+                  <a class="button button-secondary" href="{{ url_for('web.received_offers') }}">Resolve offers</a>
+                </div>
+              {% else %}
+                <a
+                  class="button button-danger"
+                  href="{{ url_for('web.confirm_delete_book', listing_id=listing.listing_id) }}"
+                >
+                  Delete book
+                </a>
+              {% endif %}
             </div>
           {% elif listing.status.value == "available" and listing.is_listed %}
             {% if current_student %}

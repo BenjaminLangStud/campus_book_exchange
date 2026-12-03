@@ -14,14 +14,6 @@ document.querySelectorAll("[data-confirm-unlist]").forEach((form) => {
   });
 });
 
-document.querySelectorAll("[data-confirm-delete]").forEach((form) => {
-  form.addEventListener("submit", (event) => {
-    if (!window.confirm("Permanently delete this book and all of its offers?")) {
-      event.preventDefault();
-    }
-  });
-});
-
 document.querySelectorAll("[data-confirm-accept]").forEach((form) => {
   form.addEventListener("submit", (event) => {
     if (!window.confirm("Accept this offer and mark the book as sold?")) {

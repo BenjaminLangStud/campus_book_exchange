@@ -542,6 +542,50 @@ def test_seller_can_edit_and_delete_listing(
     assert services.listing_service.get_listing(listing.listing_id) is None
 
 
+def test_delete_confirmation_and_pending_offer_block(
+    client: FlaskClient,
+    services: ApplicationServices,
+) -> None:
+    _register_and_login(client, "seller")
+    client.post(
+        "/books/new",
+        data={
+            "title": "Protected deletion",
+            "author": "A. Writer",
+            "condition": "Good",
+            "asking_price": "20",
+        },
+    )
+    listing = services.listing_service.list_listings()[0]
+    client.post("/logout")
+    _register_and_login(client, "buyer")
+    buyer_id = _get_buyer_id(client, services)
+    offer = services.offer_service.create_offer(
+        listing.listing_id,
+        buyer_id,
+        "Interested",
+    )
+
+    client.post("/logout")
+    _login(client, "seller")
+    blocked = client.post(f"/books/{listing.listing_id}/delete")
+    assert blocked.status_code == 409
+    assert b"pending offer" in blocked.data
+    assert services.listing_service.get_listing(listing.listing_id) is not None
+
+    confirm_page = client.get(f"/books/{listing.listing_id}/delete")
+    assert confirm_page.status_code == 409
+
+    services.offer_service.decline_offer(offer.offer_id, listing.seller_id)
+    seller_page = client.get(f"/books/{listing.listing_id}/delete")
+    assert seller_page.status_code == 200
+    assert b"Permanently delete" in seller_page.data
+
+    deleted = client.post(f"/books/{listing.listing_id}/delete")
+    assert deleted.status_code == 302
+    assert services.listing_service.get_listing(listing.listing_id) is None
+
+
 def test_expired_sold_listings_are_removed_on_next_request(
     client: FlaskClient,
     clock: MutableClock,

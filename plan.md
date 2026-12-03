@@ -557,28 +557,28 @@ Make unlisting and permanent deletion predictable for sellers and students who a
 
 ### Implementation checklist
 
-- [ ] **33.1. Preserve access for students with pending offers**
+- [x] **33.1. Preserve access for students with pending offers**
   - Extend the listing visibility query/service to include an unlisted listing for its seller or a student who has a pending offer on it.
   - Apply the same visibility rule to direct listing/offer-context routes so an unlisted book cannot be hidden on browse but exposed inconsistently through another URL.
   - Keep all other students from seeing the listing, and keep each offer's message and status private to its sender and the listing's seller.
   - Keep new offer submission disabled and rejected by the service for unlisted books, including for students who already have a pending offer.
   - Remove the visibility exception as soon as the student's offer is no longer pending.
 
-- [ ] **33.2. Block deletion until pending offers are resolved**
+- [x] **33.2. Block deletion until pending offers are resolved**
   - Add a service-level deletion guard that checks for pending offers before removing a listing.
   - Return a clear conflict/error result when pending offers remain; do not partially delete the listing or any offers.
   - Show sellers how many pending offers need resolution and link them to the relevant seller offer view.
   - Recheck the pending-offer condition atomically with deletion so concurrent offer-state changes cannot bypass the rule.
   - Preserve owner-only deletion and existing cascading cleanup of all offers after deletion becomes eligible.
 
-- [ ] **33.3. Add a deliberate permanent-delete confirmation**
+- [x] **33.3. Add a deliberate permanent-delete confirmation**
   - Add a clearly labeled destructive delete action to the seller's listing controls, separate from unlisting and marking sold.
   - Require a confirmation step that identifies the book and explains that deletion is permanent and removes its offer history.
   - Do not offer a delete submission while pending offers exist; show the blocking reason and route the seller to resolve them instead.
   - Use a CSRF-protected POST for the final deletion; never mutate listing state on a GET or rely on JavaScript confirmation alone.
   - After deletion, return the seller to the listings view with clear success feedback; preserve explicit errors for missing or unauthorized listings.
 
-- [ ] **33.4. Verify visibility, deletion, and recovery paths**
+- [x] **33.4. Verify visibility, deletion, and recovery paths**
   - Add service, repository, and route tests for seller visibility, pending-offer sender visibility, and exclusion of all other students.
   - Verify offer senders lose the listing visibility exception after their offer is resolved, while sellers retain access.
   - Verify unlisted books remain unavailable for new offers, including from students with an existing pending offer.
@@ -593,3 +593,143 @@ Make unlisting and permanent deletion predictable for sellers and students who a
 3. Resolve the pending offer and confirm its sender no longer sees the unlisted book; confirm the seller still does.
 4. Attempt to delete a book with pending offers and confirm deletion is blocked with a clear path to the seller offer view.
 5. Resolve all pending offers, start deletion, cancel the confirmation and verify the book remains; confirm permanent deletion and verify the listing and its offer history are removed.
+
+## Planned UI: combined offers and account access
+
+### Goal
+
+Reduce duplicate navigation by presenting received and sent offers on one tab-style Offers page, and combine login and registration into one signed-out Account entry point.
+
+Preserve existing routes and behavior through compatibility redirects or aliases where they are part of tests, bookmarks, or documented URLs. Keep each offer inbox and authentication action privacy-safe and CSRF-protected.
+
+### UX decisions
+
+- Use a single signed-in **Offers** navigation link instead of separate **Offers** and **Sent offers** links.
+- The Offers link opens `/offers` with two accessible tabs:
+  - **Received**
+  - **Sent**
+- The URL should identify the selected tab while keeping `/offers` as the canonical page.
+  - Recommended default: `/offers?tab=received`
+  - Sent tab: `/offers?tab=sent`
+- Tab switching should preserve browser back/forward behavior and work without JavaScript.
+- Use server-rendered tab URLs and shared template markup rather than hiding one complete inbox in JavaScript.
+- Use a single signed-out **Account** navigation link instead of separate **Log in** and **Register** links.
+- The Account entry point opens `/account` with two accessible tabs:
+  - **Log in**
+  - **Register**
+- Recommended URL parameters:
+  - `/account?tab=login`
+  - `/account?tab=register`
+- If a request contains no tab, default to Log in.
+- Keep `/login` and `/register` working as compatibility routes that redirect to the matching `/account` tab.
+- If a signed-out student follows an offer link requiring login, successful login should return to the intended safe target and should not leave the account tabs ambiguous.
+- Do not alter the current separate login/register form fields or validation limits; combine only their presentation and navigation.
+
+### 34.1. Consolidate the signed-in Offers navigation
+
+- [ ] Replace the separate received-offer and sent-offer navigation links with one **Offers** link.
+- [ ] Link the new Offers entry to `/offers`.
+- [ ] Keep the unread received-offer count beside the Offers link.
+- [ ] Mark the Offers link active for both received and sent tab selections.
+- [ ] Remove **Sent offers** from the primary navigation.
+- [ ] Retain existing route names for accept, decline, and withdraw operations.
+
+### 34.2. Create the tab-style Offers page
+
+- [ ] Extend `/offers` to accept `tab=received` or `tab=sent`.
+- [ ] Default `/offers` to the Received tab.
+- [ ] Reject unknown tab values safely with a default to Received and concise feedback if appropriate.
+- [ ] Render Received and Sent links as accessible tabs with `aria-controls`, `aria-selected`, `role="tab"`, and matching tab panels.
+- [ ] For Received, preserve seller inbox data, unread handling, offer statuses, accept actions, and decline actions.
+- [ ] Opening `/offers?tab=received` should continue to mark received offers read.
+- [ ] Sent-tab visits must not mark received offers read or expose received-offer data.
+- [ ] For Sent, render only offers sent by the authenticated student and preserve withdraw actions.
+- [ ] Add buyer/seller empty states specific to the selected tab.
+- [ ] Keep both actions and offer cards keyboard accessible and mobile responsive.
+
+### 34.3. Consolidate and retain offer routes
+
+- [ ] Add a combined `offers_page()` route or refactor the existing received/sent route handlers into shared private helpers.
+- [ ] Keep `received_offers()` available as a compatibility redirect to `/offers?tab=received`.
+- [ ] Keep `sent_offers()` available as a compatibility redirect to `/offers?tab=sent`.
+- [ ] Update accepted, declined, and withdrawn action redirects to return to the relevant tab.
+- [ ] Accepted or declined offers should return to `/offers?tab=received`.
+- [ ] Withdrawn offers should return to `/offers?tab=sent`.
+- [ ] Preserve CSRF validation and all existing ownership/status checks.
+- [ ] Do not expose another student's received or sent offer data in either tab.
+
+### 34.4. Combine Login and Register into one Account entry
+
+- [ ] Replace separate **Log in** and **Register** navigation links with one **Account** link for signed-out users.
+- [ ] Link the Account entry to `/account?tab=login`.
+- [ ] Add `/account` with `tab=login` or `tab=register`.
+- [ ] Default `/account` to the Login tab.
+- [ ] Render login and registration as accessible server-rendered tabs.
+- [ ] Preserve separate username, password, submit action, validation feedback, and CSRF fields within each tab.
+- [ ] Keep login and registration form submission routes isolated by POST action while sharing the account tab page.
+- [ ] Keep `/login` and `/register` as compatibility routes.
+- [ ] `/login` should redirect to `/account?tab=login`.
+- [ ] `/register` should redirect to `/account?tab=register`.
+- [ ] Direct POSTs to `/login` and `/register` must remain supported and maintain their existing response behavior.
+- [ ] Mark the Account link active on `/account`, `/login`, and `/register`.
+
+### 34.5. Preserve authentication redirects
+
+- [ ] Move the existing safe `next` redirect logic to the combined Account page.
+- [ ] Login links for signed-out offers should open `/account?tab=login&next=<safe-target>`.
+- [ ] Registration links from signed-out offers should open `/account?tab=register&next=<safe-target>` when registration is the selected action.
+- [ ] Preserve safe-target validation and reject external, scheme-relative, backslash, control-character, and unsupported targets.
+- [ ] After successful login or registration, direct the user according to the existing safe behavior.
+- [ ] Successful registration should continue to show its login prompt in the Login tab.
+- [ ] Do not place secrets or credentials in redirect URLs.
+
+### 34.6. Update templates and CSS
+
+- [ ] Replace the two separate account navigation links with one **Account** link.
+- [ ] Update [base.html](/E:/Studium%20Repos/campus_book_exchange/src/campus_book_exchange/public/templates/base.html) for the single Offers and Account navigation entries.
+- [ ] Merge [offers.html](/E:/Studium%20Repos/campus_book_exchange/public/templates/offers.html) and [sent_offers.html](/E:/Studium%20Repos/campus_book_exchange/public/templates/sent_offers.html) only if the existing route structure makes a shared template clearer; keep SRP and template complexity manageable.
+- [ ] Keep or add dedicated account and offers tab partials rather than duplicating large action/card markup unnecessarily.
+- [ ] Add focused tab CSS for active, inactive, hover, and focus-visible states.
+- [ ] Preserve compact spacing and a 44px minimum interactive target.
+- [ ] Stack tabs and actions correctly on narrow viewports.
+- [ ] Keep the received-unread badge and status labels readable at mobile widths.
+- [ ] Preserve existing confirmation dialogs and CSRF hidden fields.
+
+### 34.7. Update tests
+
+- [ ] Update route tests that currently expect separate login/register and offers/sent-offers navigation links.
+- [ ] Test `/offers` defaults to Received and `/offers?tab=sent` displays only sent offers.
+- [ ] Test unknown or malformed `tab` values fall back safely to Received.
+- [ ] Test `/offers?tab=received` marks received offers read and `/offers?tab=sent` does not.
+- [ ] Test navigation contains one Offers link and no separate Sent offers link.
+- [ ] Test `/account` defaults to Login and `/account?tab=register` renders registration.
+- [ ] Test `/login` and `/register` compatibility redirects.
+- [ ] Test direct POST behavior for `/login` and `/register`.
+- [ ] Test the Account link replaces separate login/register links.
+- [ ] Test safe `next` targets through the combined account page.
+- [ ] Test accept/decline return to Received and withdraw returns to Sent.
+- [ ] Test CSRF remains required for every tab action.
+- [ ] Test narrow layout and accessible tab attributes at the template level.
+
+### 34.8. Update documentation
+
+- [ ] Update the README navigation description.
+- [ ] Update the user guide to explain one Offers link with Received/Sent tabs.
+- [ ] Update the user guide to explain one Account entry with Login/Register tabs.
+- [ ] Document compatibility routes `/login`, `/register`, `/offers`, `/offers/sent`, and tab query parameters.
+- [ ] Update development documentation for the combined route structure.
+- [ ] Update acceptance/manual testing instructions for tab navigation and unread behavior.
+
+## Manual acceptance check
+
+1. Sign out and confirm the navigation shows one **Account** link rather than separate Login and Register links.
+2. Open Account and confirm the Login tab is selected by default.
+3. Select Register, create an account, and confirm registration remains usable with validation and CSRF protection.
+4. Open Account directly through a login link and confirm the Login/Register tabs retain a valid safe `next` target.
+5. Sign in and confirm the navigation shows one **Offers** link, one unread badge, no separate Sent offers link, and existing browser actions remain available.
+6. Open Offers and confirm Received is selected by default.
+7. Accept or decline a received offer and confirm the page remains or returns to the Received tab.
+8. Select Sent and confirm only offers sent by the current student are shown.
+9. Withdraw a sent offer and confirm the page remains or returns to the Sent tab.
+10. Visit `/offers/sent`, `/login`, and `/register` and confirm compatibility behavior remains clear and predictable.
+11. Verify tabs, action buttons, and navigation remain keyboard accessible and usable at desktop and narrow/mobile widths.

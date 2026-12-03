@@ -15,6 +15,7 @@ from campus_book_exchange.models import (
     Student,
 )
 from campus_book_exchange.repositories import (
+    ListingTransitionStatus,
     ListingQuery,
     OfferCreationStatus,
     OfferTransitionStatus,
@@ -250,6 +251,75 @@ def test_sqlite_offer_sent_inbox_and_withdrawal(
     assert persisted is not None
     assert persisted.status is OfferStatus.WITHDRAWN
     assert persisted.status_updated_at == updated_at
+
+
+def test_sqlite_unlisted_listing_visibility_and_delete_guard(
+    tmp_path: Path,
+) -> None:
+    _, student_repository, listing_repository, offer_repository = (
+        _create_repositories(tmp_path)
+    )
+    seller = Student("seller-1", "Seller", "seller-hash")
+    buyer = Student("buyer-1", "Buyer", "buyer-hash")
+    student_repository.add(seller)
+    student_repository.add(buyer)
+    listing = BookListing(
+        "listing-1",
+        "Algorithms",
+        "Ada Author",
+        "Good",
+        Decimal("25"),
+        seller.student_id,
+        datetime(2026, 12, 2, tzinfo=timezone.utc),
+        is_listed=False,
+    )
+    listing_repository.add(listing)
+    offer = Offer(
+        "offer-1",
+        listing.listing_id,
+        buyer.student_id,
+        "Interested",
+        None,
+        datetime(2026, 12, 2, tzinfo=timezone.utc),
+    )
+    offer_repository.add(offer)
+
+    pending_ids = offer_repository.list_pending_listing_ids_for_sender(
+        buyer.student_id
+    )
+    pending_page = listing_repository.query_listings(
+        ListingQuery(
+            viewer_id=buyer.student_id,
+            pending_offer_listing_ids=pending_ids,
+        )
+    )
+    assert pending_page.listings == (listing,)
+
+    assert (
+        listing_repository.remove_if_owned(
+            listing.listing_id,
+            seller.student_id,
+        ).value
+        == "has_pending_offers"
+    )
+    assert listing_repository.get(listing.listing_id) is not None
+
+    assert (
+        offer_repository.withdraw(
+            offer.offer_id,
+            buyer.student_id,
+            datetime(2026, 12, 3, tzinfo=timezone.utc),
+        ).value
+        == "updated"
+    )
+    assert (
+        listing_repository.remove_if_owned(
+            listing.listing_id,
+            seller.student_id,
+        )
+        is ListingTransitionStatus.UPDATED
+    )
+    assert listing_repository.get(listing.listing_id) is None
 
 
 def test_offer_read_state_persists_and_listing_deletion_cascades(

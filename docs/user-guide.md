@@ -16,6 +16,8 @@ Only listed books appear to other students. If you own an unlisted book, it rema
 
 Use the browse controls to search titles and authors, filter by status or condition, set minimum and maximum prices, and change sorting. Results are displayed in pages of 20 listings. Use **Reset** to clear all browse filters.
 
+An unlisted book can remain visible to its seller and to a student who has a pending offer for it. It stays hidden from other students and cannot accept a new offer. When that student's offer is resolved, the pending-offer visibility exception ends.
+
 ## List a book
 
 1. Log in to the account that will own the listing.
@@ -48,6 +50,8 @@ On one of your listings, select **Unlist book** and confirm to hide it from othe
 On a listing you own, select **Edit book** to change its title, author, condition, or asking price. The listing keeps its current sold or listed status.
 
 Select **Delete book** and confirm to permanently remove the listing. All offers associated with the deleted listing are removed. Only the seller can edit or delete their listing.
+
+A listing with pending offers cannot be permanently deleted until every pending offer is accepted or declined. The delete action instead shows how many pending offers need resolution and links to the seller inbox.
 
 ## Mark a book sold
 

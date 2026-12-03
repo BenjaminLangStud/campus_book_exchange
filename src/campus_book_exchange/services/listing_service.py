@@ -45,6 +45,10 @@ class InvalidListingQueryError(ValueError):
     """Raised when browse filters or pagination are invalid."""
 
 
+class ListingPendingOffersError(ValueError):
+    """Raised when a listing cannot be deleted while pending offers remain."""
+
+
 class ListingService:
     """Validate and manage the book listing lifecycle."""
 
@@ -99,11 +103,37 @@ class ListingService:
 
     def list_listings(self, viewer_id: str | None = None) -> tuple[BookListing, ...]:
         """Return public listings and any unlisted listings owned by the viewer."""
+        pending_ids = (
+            self._offer_repository.list_pending_listing_ids_for_sender(viewer_id)
+            if self._offer_repository is not None and viewer_id is not None
+            else ()
+        )
         return tuple(
             listing
             for listing in self._repository.list_all()
-            if listing.is_listed or listing.seller_id == viewer_id
+            if listing.is_listed
+            or listing.seller_id == viewer_id
+            or listing.listing_id in pending_ids
         )
+
+    def get_visible_listing(
+        self,
+        listing_id: str,
+        viewer_id: str | None,
+    ) -> BookListing | None:
+        """Return a listing visible to a public viewer or pending-offer sender."""
+        listing = self._repository.get(listing_id)
+        if listing is None:
+            return None
+        if listing.is_listed or listing.seller_id == viewer_id:
+            return listing
+        if viewer_id is not None and self._offer_repository is not None:
+            pending_ids = (
+                self._offer_repository.list_pending_listing_ids_for_sender(viewer_id)
+            )
+            if listing.listing_id in pending_ids:
+                return listing
+        return None
 
     def browse_listings(
         self,
@@ -149,6 +179,11 @@ class ListingService:
             page=page,
             page_size=20,
             viewer_id=viewer_id,
+            pending_offer_listing_ids=(
+                self._offer_repository.list_pending_listing_ids_for_sender(viewer_id)
+                if self._offer_repository is not None and viewer_id is not None
+                else ()
+            ),
         )
         return self._repository.query_listings(query)
 
@@ -239,13 +274,31 @@ class ListingService:
         seller_id: str,
     ) -> None:
         """Permanently remove a listing owned by the requester."""
+        pending_count = self.pending_offer_count(listing_id)
+        if pending_count > 0:
+            raise ListingPendingOffersError(
+                f"This listing has {pending_count} pending "
+                f"{'offer' if pending_count == 1 else 'offers'}."
+            )
         status = self._repository.remove_if_owned(listing_id, seller_id)
         if status is ListingTransitionStatus.NOT_FOUND:
             raise ListingNotFoundError("The requested book listing was not found.")
         if status is ListingTransitionStatus.NOT_OWNER:
             raise ListingOwnershipError("Only the seller can delete this book.")
+        if status is ListingTransitionStatus.HAS_PENDING_OFFERS:
+            pending_count = self.pending_offer_count(listing_id)
+            raise ListingPendingOffersError(
+                f"This listing has {pending_count} pending "
+                f"{'offer' if pending_count == 1 else 'offers'}."
+            )
         if self._offer_repository is not None:
             self._offer_repository.remove_for_listing(listing_id)
+
+    def pending_offer_count(self, listing_id: str) -> int:
+        """Return pending offer count used to protect listing deletion."""
+        if self._offer_repository is None:
+            return 0
+        return self._offer_repository.count_pending_for_listing(listing_id)
 
     @staticmethod
     def _required_text(

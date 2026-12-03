@@ -27,6 +27,7 @@ from campus_book_exchange.services import (
     ListingAlreadySoldError,
     ListingNotFoundError,
     ListingOwnershipError,
+    ListingPendingOffersError,
     OfferListingUnavailableError,
     OfferNotFoundError,
     OfferOwnershipError,
@@ -210,10 +211,22 @@ def list_books() -> str:
         if student is not None
         else {}
     )
+    pending_offer_counts = (
+        {
+            listing.listing_id: services.listing_service.pending_offer_count(
+                listing.listing_id
+            )
+            for listing in listings
+            if listing.seller_id == student.student_id
+        }
+        if student is not None
+        else {}
+    )
     return render_template(
         "books.html",
         listings=listings,
         unread_offer_counts=unread_offer_counts,
+        pending_offer_counts=pending_offer_counts,
         listing_page=listing_page,
         search=search,
         status=status,
@@ -294,6 +307,37 @@ def edit_book(listing_id: str) -> RouteResponse:
     return render_template("edit_book.html", listing=listing)
 
 
+@web.get("/books/<listing_id>/delete")
+def confirm_delete_book(listing_id: str) -> RouteResponse:
+    """Show a deliberate permanent-deletion confirmation to the owner."""
+    student = _require_student()
+    if student is None:
+        return redirect(url_for("web.login"))
+    listing_service = _services().listing_service
+    listing = listing_service.get_listing(listing_id)
+    if listing is None:
+        return render_template(
+            "error.html",
+            message="The requested book listing was not found.",
+        ), 404
+    if listing.seller_id != student.student_id:
+        return render_template(
+            "error.html",
+            message="Only the seller can delete this book.",
+        ), 403
+    pending_count = listing_service.pending_offer_count(listing_id)
+    if pending_count > 0:
+        return render_template(
+            "error.html",
+            message=(
+                f"This listing has {pending_count} pending "
+                f"{'offer' if pending_count == 1 else 'offers'} "
+                "and cannot be deleted yet."
+            ),
+        ), 409
+    return render_template("delete_book.html", listing=listing)
+
+
 @web.post("/books/<listing_id>/delete")
 def delete_book(listing_id: str) -> RouteResponse:
     """Permanently delete a listing when requested by its owner."""
@@ -310,6 +354,8 @@ def delete_book(listing_id: str) -> RouteResponse:
         return render_template("error.html", message=str(error)), 404
     except ListingOwnershipError as error:
         return render_template("error.html", message=str(error)), 403
+    except ListingPendingOffersError as error:
+        return render_template("error.html", message=str(error)), 409
 
     flash("Your book listing has been deleted.", "success")
     return redirect(url_for("web.list_books"))

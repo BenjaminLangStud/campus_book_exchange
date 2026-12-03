@@ -22,6 +22,7 @@ class ListingQuery:
     page: int = 1
     page_size: int = 20
     viewer_id: str | None = None
+    pending_offer_listing_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +115,10 @@ class OfferRepository(Protocol):
         updated_at: datetime,
     ) -> "OfferTransitionStatus": ...
 
+    def count_pending_for_listing(self, listing_id: str) -> int: ...
+
+    def list_pending_listing_ids_for_sender(self, sender_id: str) -> tuple[str, ...]: ...
+
     def get(self, offer_id: str) -> Offer | None: ...
 
     def set_status(
@@ -151,3 +156,4 @@ class ListingTransitionStatus(str, Enum):
     NOT_FOUND = "not_found"
     NOT_OWNER = "not_owner"
     ALREADY_SOLD = "already_sold"
+    HAS_PENDING_OFFERS = "has_pending_offers"
